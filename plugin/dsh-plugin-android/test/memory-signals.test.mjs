@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { resolve, join } from 'node:path';
+import { MemoryStore } from '../lib/memory-store.js';
+test('noise filtering, usage, expiration and scoped conflict confirmation', t => {
+  const root = resolve('build/test-artifacts'); mkdirSync(root, { recursive: true });
+  const dir = mkdtempSync(join(root, 'run-signals-')); const db = new MemoryStore(join(dir, 'memory.db'));
+  t.after(() => { db.close(); rmSync(dir, { recursive: true, force: true }); });
+  const first = db.put({ content: '这个手机是小米', fact_key: 'current-phone' }, '/a');
+  assert.deepEqual(db.search('这个 那个 一些 然后 可以 吗 the and', '/a'), []);
+  assert.equal(db.search('小米手机', '/a')[0].id, first.id);
+  db.context('小米', '/a'); assert.equal(db.get(first.id).recall_count, 0);
+  db.context('小米', '/a', 1, true); assert.equal(db.get(first.id).recall_count, 0);
+  db.context('小米', '/a', 4500, true); assert.equal(db.get(first.id).recall_count, 1);
+  db.recordUse([first, first], 'search'); assert.equal(db.get(first.id).search_count, 1);
+  const otherScope = db.put({ content: '手机是三星', fact_key: 'current-phone' }, '/b');
+  const second = db.put({ content: '手机是一加', fact_key: 'current-phone' }, '/a');
+  assert.equal(db.get(first.id).status, 'conflict'); assert.equal(db.get(second.id).status, 'conflict');
+  assert.equal(db.get(otherScope.id).status, 'active'); assert.deepEqual(db.search('手机', '/a'), []);
+  db.resolveConflict(second.id); assert.equal(db.get(first.id).status, 'stale'); assert.equal(db.get(second.id).status, 'active');
+  db.update(second.id, { expires_at: Date.now() - 1 });
+  assert.deepEqual(db.search('手机', '/a'), []); assert.equal(db.get(second.id).status, 'stale');
+  assert.throws(() => db.update(first.id, { expires_at: NaN }));
+  const reopened = new MemoryStore(join(dir, 'memory.db'));
+  assert.equal(reopened.get(first.id).recall_count, 1); reopened.close();
+});

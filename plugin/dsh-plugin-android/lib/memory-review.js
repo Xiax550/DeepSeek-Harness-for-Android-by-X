@@ -128,6 +128,7 @@ export class MemoryReview {
         try { snapshot = await this.services.inspect(item.sessionId, signal); }
         catch { signal.throwIfAborted(); stats.skipped++; stats.pending = true; continue; }
         if (!snapshot?.meta?.cwd) continue;
+        const snapshotDigest = hash(snapshot);
         const events = snapshot.events;
         const messages = conversationMessages(events);
         const key = `reviewCursor:${item.sessionId}`;
@@ -140,6 +141,14 @@ export class MemoryReview {
           this.saveState({ message: `正在补记第 ${stats.sessions + 1} 个会话`, ...stats });
           stats.calls++;
           const result = await this.ask({ workspace: snapshot.meta.cwd, existing, messages: chunk.messages }, '提取尚未保存的长期记忆。返回 {"memories":[{"content":"简洁原意","level":"user|project|fact|lesson|topic|rules|soul","project":"项目或全局","importance":1}]}。没有值得记忆的信息返回空数组，每批最多 20 条。', signal);
+          let fresh;
+          try { fresh = await this.services.inspect(item.sessionId, signal); }
+          catch { signal.throwIfAborted(); stats.skipped++; break; }
+          signal.throwIfAborted();
+          if (!this.store.config().enabled || this.services.isRunning(item.sessionId)
+            || this.services.isArchived(item.sessionId) || hash(fresh ?? null) !== snapshotDigest) {
+            stats.skipped++; break;
+          }
           if (!Array.isArray(result.memories) || result.memories.length > 20) throw new Error('补记结果格式无效');
           const rows = result.memories.map(({ content, level, project, importance, keywords }) => this.store.normalize({ content, level, project, importance, keywords, status: 'active' }));
           this.store.db.exec('BEGIN IMMEDIATE');

@@ -54,3 +54,20 @@ for (const size of [undefined, 40, 48, 54, 67, 120]) {
   assert.ok(chips.every(node => Number(node.props.key) >= 54));
 }
 console.log('PASS both settings surfaces: default/minimum 54dp, legacy 40/48 clamp, custom sizes preserved, config writes 54dp');
+
+const permissions = render('PhoneCard', '/* ==== @ball-inbox:begin', [{}, '78'], { part: 'permissions' });
+assert.ok(!permissions.nodes.some(node => node.props.type === 'range'));
+assert.ok(!permissions.nodes.some(node => node.children.includes('phoneBallImage')));
+assert.ok(!permissions.nodes.some(node => node.children.includes('phoneOverlay')));
+assert.ok(permissions.nodes.some(node => node.children.includes('phoneScreen')));
+const appearance = render('PhoneCard', '/* ==== @ball-inbox:begin', [{}, '78'], { part: 'appearance' });
+assert.ok(appearance.nodes.some(node => node.props.type === 'range'));
+assert.ok(appearance.nodes.some(node => node.children.includes('phoneBallImage')));
+assert.ok(appearance.nodes.some(node => node.children.includes('phoneBallPick')));
+assert.ok(!appearance.nodes.some(node => node.children.includes('phoneScreen')));
+assert.ok(!appearance.nodes.some(node => node.children.includes('phoneEnable')));
+const behavior = render('BallCard', '/**\n', [], { ball: { size: 78 }, showSize: false });
+assert.ok(!behavior.nodes.some(node => node.children.some(value => /^\d+dp$/.test(value))));
+assert.ok(!behavior.nodes.some(node => node.children.includes('ballPick')));
+assert.ok(appearance.nodes.some(node => node.children.includes('ballClear')));
+console.log('PASS sandbox permissions exclude overlay appearance; ball page retains image picker and one size control');

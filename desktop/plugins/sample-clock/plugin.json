@@ -1,0 +1,10 @@
+{
+  "id": "sample-clock",
+  "name": "示例插件：时间",
+  "api": 1,
+  "description": "演示插件清单格式：只读动作，由独立子进程执行。",
+  "entry": "index.mjs",
+  "actions": [
+    { "id": "now", "title": "当前时间", "risk": "read", "description": "返回电脑本地时间与时区。" }
+  ]
+}

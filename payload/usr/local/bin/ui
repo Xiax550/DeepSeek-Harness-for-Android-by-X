@@ -185,7 +185,9 @@ async function main() {
       }
       const result = await call("/settings", { virtualDisplay: action === "on" });
       if (result?.ok === false) fail(result.error ?? result.message ?? "虚拟副屏切换失败");
-      console.log(result.message ?? (action === "on" ? "虚拟副屏已启用" : "虚拟副屏已关闭"));
+      console.log(action === "on"
+        ? "虚拟副屏已启用，整个任务复用同一副屏，无需每步开关；所有任务结束后自动关闭，下次需要时重新创建。"
+        : "虚拟副屏模式已关闭。");
       return;
     }
     case "open": {

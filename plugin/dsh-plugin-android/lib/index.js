@@ -39,6 +39,7 @@
 import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { installMemory } from "./memory.js";
+import { taskLeaseId } from "./task-lifetime.js";
 
 const ANDROID_SURFACE_SECTION = "app:android-surface";
 
@@ -140,7 +141,8 @@ Environment facts:
 - The sandbox is an Ubuntu rootfs (glibc, aarch64) owned by the DSH Android app. It is a minimal base: \`node\` (official build, /usr/local/bin/node), \`npm\`, \`bash\`, \`apt\`/\`dpkg\`, \`tar\`, \`gzip\` and \`perl\` are present; \`python3\`, \`git\`, \`curl\`, \`make\` and compilers are NOT. Install what you need with \`apt update && apt install -y <pkg>\` — the first update downloads the index and takes a minute. There is no systemd, no display server, and no root beyond the faked uid 0 inside the sandbox.
 - \`/root\` is the harness home and persists across restarts. \`/opt/dsh\` holds the harness installation and \`/opt/dsh/android\` the app's own guest-side services; treat both as read-only unless the user asks otherwise.
 - \`/sdcard\` is the phone's shared storage (Downloads, Documents, DCIM) bind-mounted read-write, but only once the user has granted storage access to the app. Extra folders the user mounted appear at their own paths (listed under 挂载/Mounts in the app's settings page). If a path is missing or unreadable, say so rather than retrying.
-- Control the phone through \`ui\`: \`ui tree\`, \`ui click "label"\`, \`ui tap x y\`, \`ui type "text"\`, \`ui open "app"\`, and \`ui screenshot path\`. Auto mode reads semantic labels through accessibility, but sends direct taps, swipes and keys through Shizuku's adb-shell channel when it is granted; it falls back to the other channel on failure. \`ui status\` reports the selected channel and \`ui backend auto|accessibility|adb\` overrides it. Use \`shiz\` directly for shell-only work such as \`pm\`, \`settings\`, notifications, or installing APKs.
+- Control the phone through \`ui\`: \`ui tree\`, \`ui click "label"\`, \`ui tap x y\`, \`ui type "text"\`, \`ui open "app"\`, and \`ui screenshot path\`. When the user asks to use a virtual secondary screen, run \`ui virtual on\` before operating; \`ui virtual off\` disables it. This setting persists, but the screen is released when tasks finish and recreated when needed. Never silently fall back to the main screen if enabling it fails. Auto mode reads semantic labels through accessibility, but sends direct taps, swipes and keys through Shizuku's adb-shell channel when it is granted; it falls back to the other channel on failure. \`ui status\` reports the selected channel and \`ui backend auto|accessibility|adb\` overrides it. Use \`shiz\` directly for shell-only work such as \`pm\`, \`settings\`, notifications, or installing APKs.
+- Keep the same virtual display for the entire task, including waits, approvals and multiple tool calls. Do not toggle it between steps or turn it off as cleanup: the app releases it after the final active task ends. Use \`ui virtual off\` only when the user explicitly asks to disable virtual-screen mode.
 - Network works, but the phone may be on mobile data or behind a VPN in "fake-IP" mode where every public hostname resolves into 198.18.0.0/15. \`web_fetch\` refuses non-public addresses by design, so it reports WEB_BLOCKED_URL for hosts that are perfectly reachable. When that happens, fetch with \`node -e 'fetch(url).then(r => r.text()).then(console.log)'\` from \`bash\` instead of retrying web_fetch.
 - Android's filesystem refuses hard links, so file creation goes through a copy-based publish path locally. If a newly written file ever shows up as a dangling symlink, that is a sandbox bug worth reporting rather than working around.
 - Files opened through the Web UI (attachments, workspace picks) live inside the sandbox; /sdcard is the path that reaches the user's own storage.
@@ -201,7 +203,8 @@ async function pushTaskAwake(action, sessionId) {
     await fetch(`${url}/task/awake/${action}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Dsh-Token": token },
-      body: JSON.stringify({ sessionId })
+      body: JSON.stringify({ sessionId }),
+      signal: AbortSignal.timeout(5000)
     });
   } catch {
     /* screen-awake bookkeeping must never affect task execution */
@@ -212,6 +215,14 @@ async function pushTaskAwake(action, sessionId) {
  * Screenshot cleanup applies to every session, not only the floating ball.
  * A separate listener also keeps it working when the ball surface is disabled.
  */
+const awakeQueues = new Map();
+function queueAwake(action, id, event) {
+  const previous = awakeQueues.get(id) || Promise.resolve();
+  const next = previous.then(() => pushTaskAwake(action, taskLeaseId(id, event)));
+  awakeQueues.set(id, next);
+  void next.finally(() => { if (awakeQueues.get(id) === next) awakeQueues.delete(id); });
+}
+
 function installTaskImageCleanup(ctx) {
   ctx.on("session/event", (session, event) => {
     const headerId = session?.header?.id;
@@ -221,10 +232,10 @@ function installTaskImageCleanup(ctx) {
     if (typeof id !== "string" || id === "") return;
     if (event?.type === "turn/start") {
       void pushTaskImages("begin", id);
-      void pushTaskAwake("begin", id);
+      queueAwake("begin", id, event);
     } else if (event?.type === "turn/end") {
       void pushTaskImages("end", id);
-      void pushTaskAwake("end", id);
+      queueAwake("end", id, event);
     }
   });
 }
@@ -563,10 +574,10 @@ function installBallSurface(ctx, cfg) {
       // to the floating ball's own conversation.
       if (id !== "" && type === "turn/start") {
         void pushTaskImages("begin", id);
-        void pushTaskAwake("begin", id);
+        queueAwake("begin", id, event);
       } else if (id !== "" && type === "turn/end") {
         void pushTaskImages("end", id);
-        void pushTaskAwake("end", id);
+        queueAwake("end", id, event);
       }
       if (type === "user/message" && screenWatchMarked(data)) {
         screenWatchSessions.add(id);

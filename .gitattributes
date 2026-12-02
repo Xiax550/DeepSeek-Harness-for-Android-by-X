@@ -12,6 +12,10 @@
 *.txt text eol=lf
 *.json text eol=lf
 *.ps1 text eol=lf
+*.c text eol=lf
+*.h text eol=lf
+payload/usr/local/bin/* text eol=lf
+payload/etc/* text eol=lf
 *.png binary
 *.jpg binary
 *.zip binary

@@ -1,0 +1,10 @@
+{
+  "id": "dha-floating-character",
+  "name": "DHA 悬浮角色",
+  "version": "1.0.0",
+  "type": "dha-character",
+  "apiVersion": 1,
+  "description": "原有角色服装、表情、随机动作及坐下、睡眠、唤醒动画。",
+  "entry": "reference/model.js",
+  "notice": "reference/NOTICE.md"
+}

@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dha.local/protocol/v1/schema.json",
+  "title": "DHA 2.0 Protocol v1",
+  "type": "object",
+  "$defs": {
+    "envelope": {
+      "type": "object",
+      "required": ["v", "id", "ok"],
+      "properties": {
+        "v": { "const": 1 },
+        "id": { "type": "string", "minLength": 1 },
+        "ok": { "type": "boolean" },
+        "result": {},
+        "error": { "$ref": "#/$defs/error" }
+      },
+      "additionalProperties": false
+    },
+    "error": {
+      "type": "object",
+      "required": ["code", "message"],
+      "properties": {
+        "code": { "type": "string" },
+        "message": { "type": "string" },
+        "retryable": { "type": "boolean" },
+        "details": { "type": "object" }
+      },
+      "additionalProperties": false
+    },
+    "host": {
+      "type": "object",
+      "required": ["id", "name", "platform", "version", "capabilities"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "platform": { "enum": ["windows", "android", "linux", "macos"] },
+        "version": { "type": "string" },
+        "engine": { "type": "string" },
+        "capabilities": {
+          "type": "array",
+          "items": { "type": "string" },
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "session": {
+      "type": "object",
+      "required": ["id", "hostId", "workspaceId", "title", "status", "createdAt", "updatedAt"],
+      "properties": {
+        "id": { "type": "string" },
+        "hostId": { "type": "string" },
+        "workspaceId": { "type": "string" },
+        "title": { "type": "string" },
+        "status": { "enum": ["active", "closed"] },
+        "createdAt": { "type": "integer" },
+        "updatedAt": { "type": "integer" }
+      },
+      "additionalProperties": false
+    },
+    "task": {
+      "type": "object",
+      "required": [
+        "id", "sessionId", "workspaceId", "title", "risk", "status",
+        "createdAt", "updatedAt"
+      ],
+      "properties": {
+        "id": { "type": "string" },
+        "sessionId": { "type": "string" },
+        "workspaceId": { "type": "string" },
+        "title": { "type": "string" },
+        "risk": { "enum": ["read", "write", "sensitive"] },
+        "action": { "enum": ["host.info", "demo.wait", "phone.status", "model.chat"] },
+        "prompt": { "type": "string", "maxLength": 24000 },
+        "approvalExpiresAt": { "type": ["integer", "null"] },
+        "status": {
+          "enum": ["queued", "running", "waiting_approval", "done", "failed", "cancelled"]
+        },
+        "approvalId": { "type": ["string", "null"] },
+        "result": {},
+        "error": { "type": ["string", "null"] },
+        "createdAt": { "type": "integer" },
+        "updatedAt": { "type": "integer" }
+      },
+      "additionalProperties": false
+    },
+    "approval": {
+      "type": "object",
+      "required": [
+        "id", "eventId", "taskId", "action", "summary", "risk",
+        "status", "createdAt", "expiresAt"
+      ],
+      "properties": {
+        "id": { "type": "string" },
+        "eventId": { "type": "string" },
+        "taskId": { "type": "string" },
+        "action": { "type": "string" },
+        "summary": { "type": "string" },
+        "risk": { "enum": ["read", "write", "sensitive"] },
+        "target": { "type": ["string", "null"] },
+        "status": { "enum": ["pending", "allowed", "rejected", "expired"] },
+        "createdAt": { "type": "integer" },
+        "expiresAt": { "type": "integer" },
+        "decidedAt": { "type": ["integer", "null"] }
+      },
+      "additionalProperties": false
+    },
+    "event": {
+      "type": "object",
+      "required": ["v", "gen", "seq", "type", "at"],
+      "properties": {
+        "v": { "const": 1 },
+        "gen": { "type": "string" },
+        "seq": { "type": "integer", "minimum": 1 },
+        "type": { "type": "string" },
+        "at": { "type": "integer" }
+      },
+      "additionalProperties": true
+    },
+    "petState": {
+      "type": "object",
+      "required": ["state", "tier"],
+      "properties": {
+        "state": {
+          "enum": [
+            "idle", "thinking", "working", "juggling", "notification",
+            "attention", "error", "sleeping"
+          ]
+        },
+        "tier": { "type": "integer", "minimum": 0, "maximum": 3 },
+        "bubble": {
+          "type": ["object", "null"],
+          "properties": {
+            "kind": { "type": "string" },
+            "title": { "type": "string" },
+            "count": { "type": "integer" }
+          }
+        },
+        "target": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false
+    },
+    "memoryRecord": {
+      "type": "object",
+      "required": [
+        "id", "workspace", "level", "content", "project", "keywords",
+        "importance", "status", "createdAt", "updatedAt", "source",
+        "revision", "deletedAt", "originDevice"
+      ],
+      "properties": {
+        "id": { "type": "string" },
+        "workspace": { "type": "string" },
+        "level": {
+          "enum": ["user", "project", "fact", "experience", "topic", "rules", "soul"]
+        },
+        "content": { "type": "string" },
+        "project": { "type": "string" },
+        "keywords": { "type": "array", "items": { "type": "string" } },
+        "importance": { "type": "integer", "minimum": 1, "maximum": 3 },
+        "status": { "enum": ["active", "archived", "deleted"] },
+        "createdAt": { "type": "integer" },
+        "updatedAt": { "type": "integer" },
+        "source": { "type": "string" },
+        "extra": { "type": "object" },
+        "revision": { "type": "integer", "minimum": 1 },
+        "deletedAt": { "type": ["integer", "null"] },
+        "originDevice": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "memoryChange": {
+      "type": "object",
+      "required": ["changeId", "entityId", "op", "revision", "originDevice", "updatedAt"],
+      "properties": {
+        "changeId": { "type": "string" },
+        "entityId": { "type": "string" },
+        "op": { "enum": ["upsert", "delete"] },
+        "revision": { "type": "integer", "minimum": 1 },
+        "originDevice": { "type": "string" },
+        "updatedAt": { "type": "integer" },
+        "record": { "$ref": "#/$defs/memoryRecord" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -107,9 +107,16 @@ def add_tree(archive: zipfile.ZipFile, root: Path, prefix: str) -> int:
             path = Path(dirpath) / name
             rel = path.relative_to(root).as_posix()
             arcname = f"{prefix}/{rel}"
+            if arcname.startswith("opt/dsh/android/ball-web/reference/"):
+                arcname = arcname.replace("opt/dsh/android/ball-web/reference/",
+                    "opt/dsh/android/recommended/dha-floating-character/reference/", 1)
             if arcname in HOT_EXCLUDED:
                 continue
             count += add_file(archive, path, arcname)
+    if prefix == "opt/dsh/android":
+        manifest = root.parents[3] / "plugin" / "dha-floating-character" / "manifest.json"
+        count += add_file(archive, manifest,
+            "opt/dsh/android/recommended/dha-floating-character/manifest.json")
     return count
 
 

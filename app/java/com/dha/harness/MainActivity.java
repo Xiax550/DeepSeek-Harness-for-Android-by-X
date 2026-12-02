@@ -9,6 +9,8 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Matrix;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.media.ExifInterface;
 import android.net.Uri;
 import android.os.Build;
@@ -44,6 +46,7 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -61,11 +64,32 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
 
     private static final int REQ_IMPORT = 0x1001;
     private static final int REQ_FILE = 0x1002;
+    private static final int REQ_MEMORY_EXPORT = 0x1091;
+    private String pendingMemoryExport;
+
+    public void onMemoryExportRequested(String content) {
+        runOnUiThread(() -> {
+            if (pendingMemoryExport != null) {
+                Toast.makeText(this, "请先完成当前导出", Toast.LENGTH_SHORT).show(); return;
+            }
+            pendingMemoryExport = content;
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("application/json");
+            intent.putExtra(Intent.EXTRA_TITLE, "DHA-memory-" + System.currentTimeMillis() + ".json");
+            try { startActivityForResult(intent, REQ_MEMORY_EXPORT); }
+            catch (ActivityNotFoundException error) {
+                pendingMemoryExport = null;
+                Toast.makeText(this, "没有可用的文件选择器", Toast.LENGTH_LONG).show();
+            }
+        });
+    }
     private static final int REQ_STORAGE = 0x1003;
     private static final int REQ_MOUNT = 0x1004;
     private static final int REQ_HOT = 0x1005;
     private static final int REQ_BALL = 0x1006;
     private static final int REQ_SYSTEM_VOICE = 0x1007;
+    private static final int REQ_APK = 0x1008;
     private static final int REQ_MICROPHONE = 41;
 
     /** The palette the page last reported; null until it says anything. */
@@ -197,6 +221,9 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
                 + " isCrossWindowBlurEnabled=" + blurAvailable());
         ShizukuBridge.addPermissionListener();
         BridgeServer.start(new BridgeServer.Host() {
+            @Override public void onMemoryExportRequested(String content) {
+                MainActivity.this.onMemoryExportRequested(content);
+            }
             @Override
             public void onChromeModeChanged() {
                 handler.post(() -> applyWindowTheme(preferredDark()));
@@ -314,27 +341,20 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
     @Override
     protected void onResume() {
         super.onResume();
+        RemoteApprovalUi.resumed(this);
         BallService.userInteraction();
         Updates.automatic("launch", null);
         // Covers the first run after returning from the overlay-permission page,
         // and reconnects the doll if the system rebuilt the activity.
         BallService.restore(this);
-        if (!VirtualDisplayController.enabled() || VirtualDisplayController.displayId() > 0) return;
-        // The setting can stay enabled while Shizuku itself is stopped. Do not
-        // turn that normal state into a startup exception or a repeated error log.
-        if (!ShizukuBridge.available() || !ShizukuBridge.granted()) return;
-        Thread task = new Thread(() -> {
-            try {
-                VirtualDisplayController.ensureCreated(getApplicationContext());
-            } catch (Throwable error) {
-                App.log("virtual display restore failed: " + error);
-            }
-        }, "virtual-display-restore");
-        task.setDaemon(true);
-        task.start();
     }
 
     // ------------------------------------------------------------- UI construction
+    @Override
+    protected void onPause() {
+        RemoteApprovalUi.paused(this);
+        super.onPause();
+    }
 
     private void createWebView() {
         web = new WebView(this);
@@ -391,6 +411,27 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
                     App.log("webview error: " + error.getDescription());
                     render();
                 }
+            }
+
+            /**
+             * A renderer can be killed for memory while the harness page is open;
+             * without this the WebView goes permanently white and looks like a
+             * crash. Returning true tells the platform the app handled it, so the
+             * activity keeps its state and the page can be rebuilt in place.
+             */
+            @Override
+            public boolean onRenderProcessGone(WebView view,
+                                               android.webkit.RenderProcessGoneDetail detail) {
+                boolean crashed = detail == null || detail.didCrash();
+                App.log("webview renderer gone crashed=" + crashed
+                        + " priorityAtExit=" + (detail == null ? -1 : detail.rendererPriorityAtExit()));
+                Toast.makeText(MainActivity.this, crashed
+                        ? "页面渲染进程崩溃，正在恢复"
+                        : "页面渲染进程被系统回收，正在恢复", Toast.LENGTH_LONG).show();
+                // Post the rebuild: destroying a WebView from inside its own
+                // renderer-gone callback is what turns a reload into a crash.
+                handler.postDelayed(MainActivity.this::recoverWebView, 300);
+                return true;
             }
 
             @Override
@@ -483,8 +524,39 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
-    private void createBannerAndMenu() {
-        banner = new TextView(this);
+    /**
+     * Rebuild the WebView after its renderer died.
+     *
+     * <p>A dead renderer cannot be revived: the view has to be thrown away. The
+     * harness keeps its state in the local server, so reloading the same URL is
+     * enough to land back in the same session.
+     */
+    private void recoverWebView() {
+        runOnUiThread(() -> {
+            try {
+                if (web != null) {
+                    if (web.getParent() instanceof ViewGroup) ((ViewGroup) web.getParent()).removeView(web);
+                    web.destroy();
+                }
+            } catch (Throwable error) {
+                App.log("webview destroy failed: " + error);
+            }
+            web = null;
+            loadedUrl = null;
+            pageReady = false;
+            createWebView();
+            // createWebView appends; put the page back under the chrome so the
+            // ≡ handle, banner and panel stay on top of it.
+            root.removeView(web);
+            root.addView(web, 0, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            applyAppearance();
+            applyWindowTheme(preferredDark());
+            render();
+        });
+    }
+
+    private void createBannerAndMenu() {        banner = new TextView(this);
         banner.setTextSize(13);
         banner.setTextColor(getResources().getColor(R.color.console_text));
         banner.setPadding(dp(14), dp(10), dp(14), dp(10));
@@ -500,14 +572,25 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
         menuButton.setText("≡");
         menuButton.setTextSize(18);
         menuButton.setAllCaps(false);
-        menuButton.setAlpha(0.72f);
-        menuButton.setBackgroundColor(0x33000000);
-        menuButton.setTextColor(getResources().getColor(R.color.console_text));
+        menuButton.setTypeface(Typeface.DEFAULT_BOLD);
+        menuButton.setGravity(Gravity.CENTER);
+        menuButton.setPadding(0, 0, 0, 0);
+        menuButton.setStateListAnimator(null);
+        menuButton.setAlpha(0.78f);
+        GradientDrawable menuShape = new GradientDrawable();
+        menuShape.setShape(GradientDrawable.RECTANGLE);
+        menuShape.setCornerRadii(new float[] {dp(16), dp(16), 0, 0, 0, 0, dp(16), dp(16)});
+        menuShape.setColor(0xE6FFFFFF);
+        menuShape.setStroke(dp(1), getResources().getColor(R.color.console_hairline));
+        menuButton.setBackground(menuShape);
+        menuButton.setElevation(dp(6));
+        menuButton.setTextColor(getResources().getColor(R.color.console_accent));
         menuButton.setOnClickListener(v -> setPanelOpen(!panelOpen));
-        FrameLayout.LayoutParams menuParams = new FrameLayout.LayoutParams(dp(44), dp(44));
-        menuParams.gravity = Gravity.TOP | Gravity.END;
-        menuParams.topMargin = dp(8);
-        menuParams.rightMargin = dp(8);
+        // A right-edge handle instead of a floating square: the harness page owns its own
+        // header and tab row, and a top-right button sat on top of the settings tabs.
+        FrameLayout.LayoutParams menuParams = new FrameLayout.LayoutParams(dp(30), dp(56));
+        menuParams.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
+        menuParams.rightMargin = 0;
         root.addView(menuButton, menuParams);
     }
 
@@ -529,18 +612,43 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
         loading = new LinearLayout(this);
         loading.setOrientation(LinearLayout.VERTICAL);
         loading.setGravity(Gravity.CENTER);
-        loading.setBackgroundColor(bootColor());
+        loading.setBackground(cover());
+
+        TextView mark = new TextView(this);
+        mark.setText("◆");
+        mark.setTextSize(26);
+        mark.setTextColor(Color.WHITE);
+        mark.setGravity(Gravity.CENTER);
+        GradientDrawable badge = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{getResources().getColor(R.color.console_accent),
+                        blend(getResources().getColor(R.color.console_accent), Color.WHITE, 0.3f)});
+        badge.setCornerRadius(dp(18));
+        mark.setBackground(badge);
+        loading.addView(mark, new LinearLayout.LayoutParams(dp(62), dp(62)));
+
+        TextView brand = new TextView(this);
+        brand.setText("DHA 2.0");
+        brand.setTextSize(22);
+        brand.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        brand.setTextColor(getResources().getColor(R.color.console_text));
+        brand.setGravity(Gravity.CENTER);
+        brand.setPadding(0, dp(16), 0, 0);
+        loading.addView(brand);
 
         ProgressBar spinner = new ProgressBar(this);
         spinner.setIndeterminate(true);
-        loading.addView(spinner);
+        spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(
+                getResources().getColor(R.color.console_accent)));
+        LinearLayout.LayoutParams spinnerParams = new LinearLayout.LayoutParams(dp(30), dp(30));
+        spinnerParams.topMargin = dp(22);
+        loading.addView(spinner, spinnerParams);
 
         TextView text = new TextView(this);
-        text.setText("正在启动沙箱…");
-        text.setTextSize(15);
-        text.setTextColor(getResources().getColor(R.color.console_text));
+        text.setText("正在启动沙箱");
+        text.setTextSize(13);
+        text.setTextColor(getResources().getColor(R.color.console_accent));
         text.setGravity(Gravity.CENTER);
-        text.setPadding(0, dp(18), 0, 0);
+        text.setPadding(0, dp(14), 0, 0);
         loading.addView(text);
 
         TextView detail = new TextView(this);
@@ -548,11 +656,18 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
         detail.setTextSize(11);
         detail.setTextColor(getResources().getColor(R.color.console_muted));
         detail.setGravity(Gravity.CENTER);
-        detail.setPadding(dp(24), dp(10), dp(24), 0);
+        detail.setPadding(dp(24), dp(8), dp(24), 0);
         loading.addView(detail);
 
         root.addView(loading, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    /** The startup covers share one soft gradient so the page never appears against a flat wall. */
+    private GradientDrawable cover() {
+        return new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{bootColor(),
+                        blend(bootColor(), getResources().getColor(R.color.console_accent), 0.10f)});
     }
 
     /** The cover is only for states where there is nothing else to look at. */
@@ -573,7 +688,7 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
         setup = new LinearLayout(this);
         setup.setOrientation(LinearLayout.VERTICAL);
         setup.setGravity(Gravity.CENTER);
-        setup.setBackgroundColor(bootColor());
+        setup.setBackground(cover());
         setup.setPadding(dp(28), dp(28), dp(28), dp(28));
 
         TextView title = new TextView(this);
@@ -1569,6 +1684,51 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
         if (web == null || !pageReady) return;
         web.evaluateJavascript(PageTools.script(), value -> App.log("page-tools: " + value));
         web.evaluateJavascript(BLUR_OFF_SCRIPT, value -> App.log("no-blur: " + value));
+        web.evaluateJavascript(skinScript(), value -> App.log("dha-skin: " + value));
+    }
+
+    /**
+     * The phone skin, injected as one stylesheet the page owns.
+     *
+     * The harness UI is rendered from the payload's web bundle, so restyling it there would
+     * mean rebuilding and re-downloading a 190 MB rootfs for a few hundred lines of CSS.
+     * Instead {@code assets/dha-skin.css} ships with the app and is pushed into the page,
+     * which keeps the payload archive untouched and lets the phone and the PC console share
+     * the same visual language. Only colours, radii and shadows are touched — layout stays
+     * with the payload's own android-mobile.css, so an upstream bump cannot break it.
+     */
+    private static final String SKIN_ASSET = "dha-skin.css";
+    private String skinCss;
+
+    private String skinCss() {
+        if (skinCss != null) return skinCss;
+        try (InputStream in = getAssets().open(SKIN_ASSET)) {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = in.read(buffer)) > 0) bytes.write(buffer, 0, read);
+            skinCss = bytes.toString("UTF-8");
+            return skinCss;
+        } catch (Exception error) {
+            App.log("dha-skin asset missing: " + error);
+            skinCss = "";
+            return skinCss;
+        }
+    }
+
+    private String skinScript() {
+        String css = skinCss();
+        if (css.isEmpty()) return "(function(){return 'no-skin';})()";
+        return "(function(){try{"
+                + "var id='dha-skin';"
+                + "var old=document.getElementById(id);"
+                + "if(old)old.remove();"
+                + "var s=document.createElement('style');"
+                + "s.id=id;"
+                + "s.textContent=" + org.json.JSONObject.quote(css) + ";"
+                + "document.head.appendChild(s);"
+                + "return 'skin';"
+                + "}catch(e){return 'err:'+String(e);}})()";
     }
 
     /**
@@ -1791,13 +1951,12 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
         // console button is the only way to the token, so it has to stay.
         boolean running = state == ServerBus.State.RUNNING && !Recovery.active();
         if (menuButton == null) return;
-        int wanted = running ? View.GONE : View.VISIBLE;
-        if (menuButton.getVisibility() != wanted) {
-            menuButton.setVisibility(wanted);
+        // 运行中也要能打开控制台：配对、令牌、设置都只在这里。以前运行时把按钮藏起来，
+        // 网页一加载完就再也找不到入口，只能等出错才自动弹出。
+        if (menuButton.getVisibility() != View.VISIBLE) {
+            menuButton.setVisibility(View.VISIBLE);
         }
-        if (running && panelOpen) {
-            setPanelOpen(false);
-        }
+        if (!panelOpen) menuButton.setAlpha(running ? 0.5f : 0.72f);
         if (setup != null && setup.getVisibility() == View.VISIBLE && running) {
             setup.setVisibility(View.GONE);
         }
@@ -1913,6 +2072,71 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
         render();
     }
 
+    /**
+     * Install the APK a checked manifest points at, through the system installer.
+     *
+     * <p>The panel stays open so its log line can report the download; the file
+     * itself goes to the app cache because DHA has no storage permission and
+     * never asks for one.
+     */
+    @Override
+    public void onInstallUpdate(String url, long versionCode) {
+        App.log("update install requested: " + url + " code=" + versionCode);
+        UpdateInstaller.installFromUrl(this, url, new UpdateInstaller.Listener() {
+            @Override
+            public void onProgress(String message) {
+                App.log("update install: " + message);
+                runOnUiThread(() -> {
+                    if (panel != null) panel.refresh();
+                });
+            }
+
+            @Override
+            public void onInstalled() {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                        "已安装新版本，重新打开后生效", Toast.LENGTH_LONG).show());
+            }
+
+            @Override
+            public void onError(String message) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                        "安装失败：" + message, Toast.LENGTH_LONG).show());
+            }
+        });
+    }
+
+    @Override
+    public void onPickApk() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[] {
+                "application/vnd.android.package-archive", "application/octet-stream"});
+        try {
+            startActivityForResult(intent, REQ_APK);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "没有可用的文件选择器", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override
+    public void onInstallHot(String url) {
+        if (url == null || url.isEmpty()) {
+            Toast.makeText(this, "这个清单没有给出热包地址", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Toast.makeText(this, "正在下载热包…", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            org.json.JSONObject result = Payload.fetchAndApply(MainActivity.this, url);
+            String message = result == null ? "热包更新失败" : result.optString("message",
+                    result.optBoolean("ok") ? "热包已应用" : "热包更新失败");
+            runOnUiThread(() -> {
+                Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
+                if (panel != null) panel.refresh();
+            });
+        }, "dha-hot-update").start();
+    }
+
     @Override
     public void onOpenInBrowser() {
         String url = ServerBus.url();
@@ -1971,6 +2195,22 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_MEMORY_EXPORT) {
+            String content = pendingMemoryExport; pendingMemoryExport = null;
+            Uri target = data == null ? null : data.getData();
+            if (resultCode != RESULT_OK || target == null || content == null) return;
+            new Thread(() -> {
+                String message;
+                try (java.io.OutputStream stream = getContentResolver().openOutputStream(target, "wt")) {
+                    if (stream == null) throw new java.io.IOException("无法打开目标文件");
+                    stream.write(content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    message = "记忆已保存到所选位置";
+                } catch (Exception error) { message = "记忆保存失败：" + error.getMessage(); }
+                final String result = message;
+                runOnUiThread(() -> Toast.makeText(this, result, Toast.LENGTH_LONG).show());
+            }, "memory-export").start();
+            return;
+        }
         if (requestCode == REQ_SYSTEM_VOICE) {
             nativeMainVoiceListening = false;
             systemMainVoiceCancelled = false;
@@ -2010,6 +2250,28 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
         if (requestCode == REQ_HOT) {
             if (resultCode != RESULT_OK || uri == null) return;
             applyPickedHot(uri);
+        }
+        if (requestCode == REQ_APK) {
+            if (resultCode != RESULT_OK || uri == null) return;
+            UpdateInstaller.installFromUri(this, uri, new UpdateInstaller.Listener() {
+                @Override
+                public void onProgress(String message) {
+                    App.log("update install: " + message);
+                }
+
+                @Override
+                public void onInstalled() {
+                    runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                            "已安装新版本，重新打开后生效", Toast.LENGTH_LONG).show());
+                }
+
+                @Override
+                public void onError(String message) {
+                    runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                            "安装失败：" + message, Toast.LENGTH_LONG).show());
+                }
+            });
+            return;
         }
         if (requestCode == REQ_BALL) {
             if (resultCode != RESULT_OK || uri == null) return;
@@ -2494,6 +2756,7 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
 
     @Override
     protected void onDestroy() {
+        RemoteApprovalUi.paused(this);
         nativeMainVoiceListening = false;
         if (nativeMainVoice != null) {
             nativeMainVoice.close();
@@ -2506,6 +2769,14 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
         ServerBus.removeListener(this);
         if (live == this) live = null;
         super.onDestroy();
+    }
+
+    private static int blend(int a, int b, float ratio) {
+        float rest = 1 - ratio;
+        return Color.argb(255,
+                Math.round(Color.red(a) * rest + Color.red(b) * ratio),
+                Math.round(Color.green(a) * rest + Color.green(b) * ratio),
+                Math.round(Color.blue(a) * rest + Color.blue(b) * ratio));
     }
 
     private int dp(int value) {

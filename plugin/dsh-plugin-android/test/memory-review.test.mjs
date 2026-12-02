@@ -7,6 +7,22 @@ import { MemoryStore } from '../lib/memory-store.js';
 import { MemoryReview, reviewSlot, reviewWindow, reviewDeadline, nextReviewChunk } from '../lib/memory-review.js';
 
 const now = Date.parse('2026-10-31T16:00:00Z');
+test('recollection discards stale output when a session changes during generation', async t => {
+  const { add, review, db, services, sessions } = fixture(t);
+  add('changing', '/root/a', 'old preference');
+  const generate = services.generate;
+  services.generate = async (...args) => {
+    const result = await generate(...args);
+    sessions.get('changing').events[0].data.content[0].text = 'new preference';
+    return result;
+  };
+  await review.run();
+  assert.equal(db.setting('reviewCursor:changing', null), null);
+  assert.equal(db.list({}).length, 0);
+  assert.equal(review.status().pending, true);
+  services.generate = generate;
+  await review.run(); assert.equal(db.list({}).length, 1);
+});
 const message = (seq, text, role = 'user') => ({ seq, time: now - 10 * 86400000, type: `${role}/message`, data: { source: { kind: role }, content: [{ type: 'text', text }] } });
 function fixture(t, options = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'dha-review-'));

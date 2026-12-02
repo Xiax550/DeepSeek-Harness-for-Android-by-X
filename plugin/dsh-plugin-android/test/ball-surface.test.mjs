@@ -151,6 +151,7 @@ let fetchStub = async (url, init) => {
 	return { ok: true, json: async () => ({ ok: true }) };
 };
 function pushPayload(url, init) {
+	if (String(url).includes('/task/awake/')) return;
 	pushes.push({ url: String(url), body: JSON.parse(init.body) });
 }
 globalThis.fetch = (url, init) => fetchStub(url, init);
@@ -171,6 +172,49 @@ check('a normal session starts screenshot tracking',
 check('a normal session ends screenshot tracking',
 	pushes.some((push) => push.url.endsWith('/task/images/end')
 		&& push.body.sessionId === 'session-main-cleanup'), true);
+
+let releaseBegin;
+const awakeOrder = [];
+fetchStub = async (url, init) => {
+	if (String(url).includes('/task/awake/') && JSON.parse(init.body).sessionId === 'session-awake-order') {
+		awakeOrder.push(String(url).split('/').at(-1));
+		if (awakeOrder.length === 1) await new Promise(resolve => { releaseBegin = resolve; });
+	}
+	return { ok: true, json: async () => ({ ok: true }) };
+};
+const ordered = { header: { id: 'session-awake-order' } };
+onSessionEvent(ordered, { type: 'turn/start' });
+onSessionEvent(ordered, { type: 'turn/end' });
+await new Promise(resolve => setTimeout(resolve, 10));
+check('task end waits for delayed begin', awakeOrder, ['begin']);
+releaseBegin();
+await new Promise(resolve => setTimeout(resolve, 10));
+check('task lifecycle stays ordered', awakeOrder, ['begin', 'end']);
+const turnLeases = [];
+fetchStub = async (url, init) => {
+	if (String(url).includes('/task/awake/')) {
+		turnLeases.push([String(url).split('/').at(-1), JSON.parse(init.body).sessionId]);
+	}
+	return { ok: true, json: async () => ({ ok: true }) };
+};
+const overlapping = { header: { id: 'session-lease-turns' } };
+onSessionEvent(overlapping, { type: 'turn/start', data: { turn: 1 } });
+onSessionEvent(overlapping, { type: 'turn/start', data: { turn: 2 } });
+onSessionEvent(overlapping, { type: 'step/end', data: { turn: 2, step: 1 } });
+onSessionEvent(overlapping, { type: 'turn/end', data: { turn: 1 } });
+onSessionEvent(overlapping, { type: 'turn/end', data: { turn: 2 } });
+await new Promise(resolve => setTimeout(resolve, 20));
+check('bridge leases identify turns and ignore intermediate tool steps', turnLeases, [
+	['begin', 'session-lease-turns:turn:1'], ['begin', 'session-lease-turns:turn:2'],
+	['end', 'session-lease-turns:turn:1'], ['end', 'session-lease-turns:turn:2']
+]);
+fetchStub = async (url, init) => {
+	if (String(url).endsWith('/screen-watch/status')) {
+		return { ok: true, json: async () => ({ active: globalThis.__screenWatchActive === true }) };
+	}
+	pushPayload(url, init);
+	return { ok: true, json: async () => ({ ok: true }) };
+};
 
 onSessionEvent(normal, {
 	type: 'assistant/message',

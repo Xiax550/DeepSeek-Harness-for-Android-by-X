@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.dha.harness.overlaytest">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="28" />
+    <application android:label="DHA Overlay Verification" android:testOnly="true">
+        <activity android:name=".OverlayTestActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+    <instrumentation android:name="com.dha.harness.overlaytest.OverlayInstrumentation"
+        android:targetPackage="com.dha.harness" android:functionalTest="true" />
+</manifest>

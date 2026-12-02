@@ -19,13 +19,14 @@ import org.lsposed.hiddenapibypass.HiddenApiBypass;
 import rikka.shizuku.ShizukuBinderWrapper;
 import rikka.shizuku.SystemServiceHelper;
 
-/** Creates one reusable task display through Shizuku's system-display binder. */
+/** Creates a task-scoped display through Shizuku's system-display binder. */
 final class VirtualDisplayController {
     static final String PREF_ENABLED = "useVirtualDisplayForTasks";
     private static final String DISPLAY_NAME = "DHA 任务副屏";
 
     private static final int FLAG_SUPPORTS_TOUCH = 1 << 6;
     private static final int FLAG_ROTATES_WITH_CONTENT = 1 << 7;
+    private static final int FLAG_DESTROY_CONTENT_ON_REMOVAL = 1 << 8;
     private static final int FLAG_TRUSTED = 1 << 10;
     private static final int FLAG_OWN_DISPLAY_GROUP = 1 << 11;
     private static final int FLAG_ALWAYS_UNLOCKED = 1 << 12;
@@ -34,6 +35,36 @@ final class VirtualDisplayController {
     private static final int FLAG_DEVICE_DISPLAY_GROUP = 1 << 15;
 
     private static ActiveDisplay active;
+    private static final ScreenAwakeLeases TASKS = new ScreenAwakeLeases();
+    private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
+    private static final Runnable RELEASE_IDLE = VirtualDisplayController::releaseIfIdle;
+
+    static synchronized void taskStart(String sessionId) {
+        if (!"screen-watch".equals(sessionId)) {
+            ScreenAwakeLeases.Begin start = TASKS.begin(sessionId);
+            if (start.added) MAIN.removeCallbacks(RELEASE_IDLE);
+        }
+    }
+
+    static synchronized void taskEnd(String sessionId) {
+        if ("screen-watch".equals(sessionId)) return;
+        ScreenAwakeLeases.End end = TASKS.end(sessionId);
+        if (end.last) {
+            // Allow queued turns to hand off the same display without destruction.
+            MAIN.removeCallbacks(RELEASE_IDLE);
+            MAIN.postDelayed(RELEASE_IDLE, 1500);
+        }
+    }
+
+    static synchronized void resetTasks() {
+        MAIN.removeCallbacks(RELEASE_IDLE);
+        TASKS.clear();
+        release();
+    }
+
+    static synchronized void releaseIfIdle() {
+        if (!TASKS.active()) release();
+    }
 
     private VirtualDisplayController() {
     }
@@ -46,7 +77,8 @@ final class VirtualDisplayController {
         App.i().prefs.edit().putBoolean(PREF_ENABLED, enabled).apply();
         if (enabled) {
             try {
-                return ensureCreated(context);
+                int id = ensureCreated(context);
+                return id;
             } catch (Throwable error) {
                 App.i().prefs.edit().putBoolean(PREF_ENABLED, false).apply();
                 release();
@@ -71,25 +103,37 @@ final class VirtualDisplayController {
                 (DisplayManager) context.getSystemService(Context.DISPLAY_SERVICE);
         android.view.Display physical = displayManager == null
                 ? null : displayManager.getDisplay(android.view.Display.DEFAULT_DISPLAY);
-        Point natural = new Point();
-        if (physical != null) physical.getRealSize(natural);
-        int naturalWidth = physical == null
-                ? context.getResources().getDisplayMetrics().widthPixels : Math.min(natural.x, natural.y);
-        int naturalHeight = physical == null
-                ? context.getResources().getDisplayMetrics().heightPixels : Math.max(natural.x, natural.y);
-        int width = Math.max(720, Math.min(naturalWidth, 1080));
-        int height = Math.max(1280, Math.min(naturalHeight, 2400));
-        int density = Math.max(240, context.getResources().getDisplayMetrics().densityDpi);
+        Point size = new Point();
+        if (physical != null) physical.getRealSize(size);
+        int width = size.x > 0 ? size.x : context.getResources().getDisplayMetrics().widthPixels;
+        int height = size.y > 0 ? size.y : context.getResources().getDisplayMetrics().heightPixels;
+        android.util.DisplayMetrics metrics = new android.util.DisplayMetrics();
+        if (physical != null) physical.getRealMetrics(metrics);
+        int density = metrics.densityDpi > 0 ? metrics.densityDpi
+                : context.getResources().getDisplayMetrics().densityDpi;
         ImageReader reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2);
+        android.os.HandlerThread frames = new android.os.HandlerThread("DHA-display-frames");
+        frames.start();
+        java.util.concurrent.atomic.AtomicLong drained = new java.util.concurrent.atomic.AtomicLong();
+        // The surface must have a consumer even though screenshots use a separate
+        // capture path. Otherwise its small buffer queue stops accepting frames.
+        reader.setOnImageAvailableListener(source -> {
+            try (android.media.Image image = source.acquireLatestImage()) {
+                if (image != null) drained.incrementAndGet();
+            } catch (IllegalStateException ignored) {
+                // A pending callback may race normal display teardown.
+            }
+        }, new android.os.Handler(frames.getLooper()));
         IVirtualDisplayCallback callback = new IVirtualDisplayCallback.Stub() {
             @Override public void onPaused() { }
             @Override public void onResumed() { }
-            @Override public void onStopped() { }
+            @Override public void onStopped() { displayStopped(this); }
         };
         int flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC
                 | DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY
                 | FLAG_SUPPORTS_TOUCH
                 | FLAG_ROTATES_WITH_CONTENT
+                | FLAG_DESTROY_CONTENT_ON_REMOVAL
                 | FLAG_TRUSTED
                 | FLAG_OWN_DISPLAY_GROUP
                 | FLAG_ALWAYS_UNLOCKED
@@ -111,28 +155,26 @@ final class VirtualDisplayController {
                     "com.android.shell");
         } catch (Throwable error) {
             reader.close();
+            frames.quitSafely();
             throw error;
         }
         if (id <= 0) {
             reader.close();
+            frames.quitSafely();
             throw new IllegalStateException("系统没有返回有效的虚拟副屏编号");
         }
-        active = new ActiveDisplay(id, manager, callback, reader);
+        active = new ActiveDisplay(id, manager, callback, reader, frames, drained);
         App.log("virtual display created: id=" + id + " " + width + "x" + height);
         return id;
     }
 
-    static synchronized int ensureIfEnabled(Context context) {
+    static synchronized int ensureIfEnabled(Context context) throws Exception {
         if (!enabled()) return 0;
-        try {
-            return ensureCreated(context);
-        } catch (Throwable error) {
-            App.log("virtual display unavailable: " + error);
-            return 0;
-        }
+        return ensureCreated(context);
     }
 
     static synchronized void release() {
+        MAIN.removeCallbacks(RELEASE_IDLE);
         ActiveDisplay previous = active;
         active = null;
         if (previous == null) return;
@@ -141,7 +183,17 @@ final class VirtualDisplayController {
         } catch (Throwable ignored) {
         }
         previous.reader.close();
+        previous.frames.quitSafely();
         App.log("virtual display released: id=" + previous.displayId);
+    }
+
+    private static synchronized void displayStopped(IVirtualDisplayCallback callback) {
+        if (active == null || active.callback != callback) return;
+        ActiveDisplay stopped = active;
+        active = null;
+        stopped.reader.close();
+        stopped.frames.quitSafely();
+        App.log("virtual display stopped by system: id=" + stopped.displayId);
     }
 
     static synchronized int displayId() {
@@ -196,13 +248,18 @@ final class VirtualDisplayController {
         final IDisplayManager manager;
         final IVirtualDisplayCallback callback;
         final ImageReader reader;
+        final android.os.HandlerThread frames;
+        final java.util.concurrent.atomic.AtomicLong drained;
 
         ActiveDisplay(int displayId, IDisplayManager manager,
-                      IVirtualDisplayCallback callback, ImageReader reader) {
+                      IVirtualDisplayCallback callback, ImageReader reader,
+                      android.os.HandlerThread frames, java.util.concurrent.atomic.AtomicLong drained) {
             this.displayId = displayId;
             this.manager = manager;
             this.callback = callback;
             this.reader = reader;
+            this.frames = frames;
+            this.drained = drained;
         }
     }
 }

@@ -1,0 +1,422 @@
+/* DHA 2.0 — phone skin for the harness web UI.
+ * Layered on top of the upstream bundles and android-mobile.css: this file only
+ * re-skins, it never changes layout. Selectors use the stable part of each
+ * CSS-module name ([class*="_bubble"], hHd-Xa_rail, Sixlwa_bubble …) because the
+ * hash suffix moves with every upstream build.
+ */
+
+:root,
+html[data-theme] {
+  --dsw-alias-bg-base: #f4f5fb !important;
+  --dsw-alias-bg-layer-1: #ffffff !important;
+  --dsw-alias-bg-layer-2: #f0f2fa !important;
+  --dsw-alias-bg-layer-3: #e8ebf8 !important;
+  --dsw-alias-bg-layer-4: #dfe4f5 !important;
+  --dsw-alias-brand-primary: #5145e8 !important;
+  --dsw-alias-button-primary-fill: #5145e8 !important;
+  --dsw-alias-button-primary-hover: #6257f0 !important;
+  --dsw-alias-label-primary: #141a33 !important;
+  --dsw-alias-label-secondary: #5b6484 !important;
+  --dsw-alias-label-tertiary: #8a92ad !important;
+  --dsw-alias-border-l1: rgba(20, 32, 60, 0.06) !important;
+  --dsw-alias-border-l2: rgba(20, 32, 60, 0.09) !important;
+  --dsw-alias-border-l3: rgba(20, 32, 60, 0.14) !important;
+  --dsw-alias-state-success-primary: #0f9d76 !important;
+  --dsw-alias-link: #4c46d6 !important;
+  --dsw-alias-markdown-inline-code: #eef0fb !important;
+  --dsw-alias-markdown-code-block: #f7f8ff !important;
+}
+
+/* ---------------------------------------------------------------- backdrop */
+
+html,
+body {
+  background:
+    radial-gradient(120% 65% at 0% 0%, rgba(81, 69, 232, 0.12), transparent 58%),
+    radial-gradient(110% 60% at 100% 0%, rgba(21, 190, 210, 0.12), transparent 52%),
+    var(--dsw-alias-bg-base) !important;
+  background-attachment: fixed;
+}
+
+[class*="_frame"] {
+  background: transparent !important;
+}
+
+/* ------------------------------------------------------------ icon rail */
+
+hHd-Xa_root,
+[class*="_sidebarCol"] > * > [class*="_root"][class*="_collapsed"] {
+  background: linear-gradient(180deg, #eef0ff 0%, #e7ebfa 100%) !important;
+}
+
+bhn1Oq_rail,
+[class*="_rail"] {
+  background: linear-gradient(180deg, #f3f4ff 0%, #eaedfb 100%) !important;
+  border-right: 0.5px solid rgba(20, 32, 60, 0.07) !important;
+}
+
+[class*="_rail"] button,
+[class*="_iconButton"],
+[class*="_panelRow"] {
+  border-radius: 14px !important;
+  transition: background 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease !important;
+}
+
+[class*="_rail"] button:hover,
+[class*="_iconButton"]:hover,
+[class*="_panelRow"]:hover {
+  background: rgba(81, 69, 232, 0.09) !important;
+}
+
+[class*="_newSession"] {
+  background: linear-gradient(135deg, #5145e8, #15becf) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 10px 22px rgba(81, 69, 232, 0.30) !important;
+}
+
+/* In the collapsed 56px rail the same button is only an icon: keep it quiet. */
+[class*="_collapsed"] [class*="_newSession"] {
+  background: rgba(81, 69, 232, 0.12) !important;
+  box-shadow: none !important;
+  border-radius: 14px !important;
+}
+
+[class*="_collapsed"] [class*="_newSession"] * {
+  color: #5145e8 !important;
+  stroke: #5145e8 !important;
+}
+
+[class*="_newSession"] *,
+[class*="_newSession"] span,
+[class*="_newSession"] svg {
+  color: #fff !important;
+  stroke: #fff !important;
+}
+
+/* --------------------------------------------------------- conversation */
+
+[class*="_header"] {
+  background: rgba(255, 255, 255, 0.82) !important;
+  backdrop-filter: blur(16px) !important;
+  border-bottom: 0.5px solid rgba(20, 32, 60, 0.08) !important;
+}
+
+[class*="_title"] {
+  letter-spacing: 0.01em !important;
+}
+
+/* user turn: indigo pill */
+Sixlwa_userRow [class*="_bubble"],
+[class*="_userRow"] [class*="_bubble"] {
+  background: linear-gradient(140deg, #5145e8, #6a5cf2) !important;
+  color: #f6f7ff !important;
+  border-radius: 18px 18px 6px 18px !important;
+  box-shadow: 0 10px 24px rgba(81, 69, 232, 0.22) !important;
+  padding: 10px 14px !important;
+  font-weight: 500 !important;
+}
+
+/* assistant turn: white card */
+[class*="_markdown"] {
+  display: block !important;
+  background: #ffffff !important;
+  border: 0.5px solid rgba(20, 32, 60, 0.08) !important;
+  border-radius: 18px 18px 18px 6px !important;
+  box-shadow: 0 12px 28px rgba(20, 32, 60, 0.07) !important;
+  padding: 12px 8px !important;
+  margin: 4px -4px !important;
+  max-width: calc(100% + 8px) !important;
+  box-sizing: border-box !important;
+  overflow-x: auto !important;
+}
+
+[class*="_markdown"] table {
+  width: 100% !important;
+  border-collapse: collapse !important;
+}
+
+[class*="_markdown"] h1,
+[class*="_markdown"] h2,
+[class*="_markdown"] h3 {
+  color: #1b2140 !important;
+}
+
+[class*="_markdown"] code {
+  border-radius: 6px !important;
+}
+
+[class*="_markdown"] pre {
+  border-radius: 12px !important;
+  border: 0.5px solid rgba(20, 32, 60, 0.08) !important;
+}
+
+/* -------------------------------------------------------------- composer */
+
+[class*="_composer"] {
+  background: rgba(255, 255, 255, 0.94) !important;
+  border: 0.5px solid rgba(20, 32, 60, 0.10) !important;
+  border-radius: 22px !important;
+  box-shadow: 0 18px 40px rgba(20, 32, 60, 0.10) !important;
+  backdrop-filter: blur(14px) !important;
+}
+
+[class*="_composer"]:focus-within {
+  border-color: rgba(81, 69, 232, 0.40) !important;
+  box-shadow: 0 18px 44px rgba(81, 69, 232, 0.16) !important;
+}
+
+[class*="uV2eYG_primary"],
+[class*="_primary"] {
+  background: linear-gradient(135deg, #5145e8, #6a5cf2) !important;
+  border-radius: 999px !important;
+  box-shadow: 0 8px 18px rgba(81, 69, 232, 0.28) !important;
+}
+
+/* ------------------------------------------------------------- hero page */
+
+[class*="pXSMma_headline"],
+[class*="pXSMma_titleGroup"] {
+  background: linear-gradient(120deg, #2a2f55 10%, #5145e8 55%, #15becf 95%) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+}
+
+[class*="uV2eYG_card"],
+[class*="_card"] {
+  border-radius: 20px !important;
+}
+
+/* --------------------------------------------------------------- overlays */
+
+[class*="_scrollable"]::-webkit-scrollbar {
+  width: 4px !important;
+}
+
+[class*="_scrollable"]::-webkit-scrollbar-thumb {
+  background: rgba(81, 69, 232, 0.26) !important;
+  border-radius: 999px !important;
+}
+
+[class*="_dialog"],
+[class*="_modal"],
+[class*="_panel"] {
+  border-radius: 20px !important;
+}
+
+/* ------------------------------------------------------------------ dark */
+
+@media (prefers-color-scheme: dark) {
+  :root,
+  html[data-theme] {
+    --dsw-alias-bg-base: #0b1020 !important;
+    --dsw-alias-bg-layer-1: #121a33 !important;
+    --dsw-alias-bg-layer-2: #182142 !important;
+    --dsw-alias-bg-layer-3: #1f2a52 !important;
+    --dsw-alias-bg-layer-4: #263262 !important;
+    --dsw-alias-label-primary: #e9ecff !important;
+    --dsw-alias-label-secondary: #a8b1d2 !important;
+    --dsw-alias-label-tertiary: #7f89ad !important;
+    --dsw-alias-border-l2: rgba(233, 236, 255, 0.10) !important;
+    --dsw-alias-border-l3: rgba(233, 236, 255, 0.16) !important;
+    --dsw-alias-markdown-inline-code: #1b2444 !important;
+    --dsw-alias-markdown-code-block: #101731 !important;
+  }
+
+  html,
+  body {
+    background:
+      radial-gradient(120% 65% at 0% 0%, rgba(125, 116, 255, 0.22), transparent 58%),
+      radial-gradient(110% 60% at 100% 0%, rgba(21, 190, 210, 0.14), transparent 52%),
+      var(--dsw-alias-bg-base) !important;
+    background-attachment: fixed;
+  }
+
+  hHd-Xa_root,
+  bhn1Oq_rail,
+  [class*="_rail"] {
+    background: linear-gradient(180deg, #111934 0%, #0c1226 100%) !important;
+  }
+
+  [class*="_header"] {
+    background: rgba(18, 26, 51, 0.86) !important;
+  }
+
+  [class*="_markdown"] {
+    background: #121a33 !important;
+    border-color: rgba(233, 236, 255, 0.10) !important;
+  }
+
+  [class*="_markdown"] h1,
+  [class*="_markdown"] h2,
+  [class*="_markdown"] h3 {
+    color: #eef1ff !important;
+  }
+
+  [class*="_composer"] {
+    background: rgba(18, 26, 51, 0.94) !important;
+    border-color: rgba(233, 236, 255, 0.12) !important;
+  }
+
+  [class*="pXSMma_headline"],
+  [class*="pXSMma_titleGroup"] {
+    background: linear-gradient(120deg, #dfe3ff 10%, #9b93ff 55%, #4fd6e6 95%) !important;
+    -webkit-background-clip: text !important;
+    background-clip: text !important;
+    -webkit-text-fill-color: transparent !important;
+  }
+}
+
+/* ---------------------------------------------------- home hero (v3) */
+
+[class*="uV2eYG_hero"],
+[class*="_hero"] {
+  background: linear-gradient(180deg, #eef1ff 0%, #f9faff 60%, #ffffff 100%) !important;
+  border: 0.5px solid rgba(81, 69, 232, 0.16) !important;
+  box-shadow: 0 22px 48px rgba(24, 34, 74, 0.10) !important;
+}
+
+[class*="pXSMma_headline"],
+[class*="pXSMma_titleGroup"] {
+  color: #23284f !important;
+}
+
+[class*="pXSMma_previewBadge"],
+[class*="_previewBadge"] {
+  background: #efeefe !important;
+  color: #5145e8 !important;
+  -webkit-text-fill-color: #5145e8 !important;
+  border-radius: 999px !important;
+}
+
+/* ------------------------------------------------------------- settings */
+
+[class*="VOzbGW_panel"] {
+  background: linear-gradient(180deg, #fbfbff 0%, #ffffff 42%) !important;
+  border-radius: 24px 24px 0 0 !important;
+  box-shadow: 0 -18px 44px rgba(24, 34, 74, 0.14) !important;
+}
+
+[class*="VOzbGW_navCell"] {
+  border-radius: 12px !important;
+  transition: background 120ms ease, color 120ms ease !important;
+}
+
+[class*="VOzbGW_navCell"] [class*="VOzbGW_navLabel"],
+[class*="VOzbGW_navCell"] span {
+  font-weight: 600 !important;
+}
+
+[class*="VOzbGW_active"] {
+  background: #efeefe !important;
+  color: #5145e8 !important;
+}
+
+[class*="VOzbGW_header"] {
+  border-bottom: 0.5px solid rgba(20, 32, 60, 0.08) !important;
+  background: rgba(255, 255, 255, 0.72) !important;
+}
+
+[class*="VOzbGW_options"] {
+  padding-top: 6px !important;
+}
+
+[class*="VOzbGW_options"] [class*="_row"],
+[class*="VOzbGW_options"] [class*="nhfO0a_setting"] {
+  padding-top: 14px !important;
+  padding-bottom: 14px !important;
+  border-bottom: 0.5px solid rgba(20, 32, 60, 0.06) !important;
+}
+
+[class*="VOzbGW_options"] [class*="_selector"],
+[class*="bVCLcG_stepper"] {
+  background: #f3f4fd !important;
+  border-radius: 12px !important;
+  border: 0.5px solid rgba(20, 32, 60, 0.08) !important;
+  padding: 8px 12px !important;
+  color: #23284f !important;
+  font-weight: 600 !important;
+}
+
+[class*="bVCLcG_value"] {
+  color: #5145e8 !important;
+  font-weight: 700 !important;
+}
+
+[class*="_8HJdBW_themeCube"] {
+  border-radius: 16px !important;
+  border: 0.5px solid rgba(20, 32, 60, 0.10) !important;
+  background: linear-gradient(180deg, #ffffff 0%, #f4f5fd 100%) !important;
+  box-shadow: 0 8px 18px rgba(24, 34, 74, 0.06) !important;
+}
+
+[class*="_8HJdBW_themeCube"][class*="selected"],
+[class*="_themeCube"][class*="_selected"],
+[class*="selected"] [class*="_themeCube"]:first-child {
+  border-color: #5145e8 !important;
+  box-shadow: 0 0 0 2px rgba(81, 69, 232, 0.22), 0 10px 22px rgba(81, 69, 232, 0.14) !important;
+  background: linear-gradient(180deg, #f4f2ff 0%, #ffffff 100%) !important;
+}
+
+[class*="_switch_1ik0f_5"] {
+  background: #d6d8e6 !important;
+}
+
+[class*="_switch_1ik0f_5"]:has([class*="_thumb_1ik0f_33"]:not(:first-child)) {
+  background: #5145e8 !important;
+}
+
+[class*="_thumb_1ik0f_33"] {
+  box-shadow: 0 2px 6px rgba(20, 32, 60, 0.18) !important;
+}
+
+[class*="VOzbGW_panel"] [class*="me01iq_action"] {
+  border-radius: 12px !important;
+}
+
+[class*="VOzbGW_close"] {
+  border-radius: 10px !important;
+}
+/* settings: header actions */
+
+[class*="VOzbGW_header"] [class*="me01iq_action"] {
+  background: #efeefe !important;
+  color: #5145e8 !important;
+  border-color: transparent !important;
+  border-radius: 12px !important;
+  font-weight: 600 !important;
+  padding: 8px 14px !important;
+}
+
+[class*="VOzbGW_close"] {
+  background: #f3f4fd !important;
+  border-radius: 12px !important;
+  color: #4a5170 !important;
+  min-width: 34px !important;
+  min-height: 34px !important;
+}
+
+[class*="VOzbGW_nav"]:not([class*="navCell"]) { box-shadow: 0 1px 0 rgba(20, 32, 60, 0.06) !important; }
+/* --------------------------------------------------- rail mark (v4) */
+
+/* The upstream brand mark paints its own white tile. On the tinted rail that
+   reads as a stray square around the whale, so keep the glyph and drop the tile. */
+[class*="_railMark"],
+[class*="_railMark"] div,
+[class*="_railMark"] span,
+[class*="_railMark"] svg {
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* Collapsed rail: the + is only an icon. A filled tile around it looked like a
+   second, smaller button nested inside the rail slot. */
+[class*="_collapsed"] [class*="_newSession"] {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+[class*="_collapsed"] [class*="_newSession"]:hover {
+  background: rgba(81, 69, 232, 0.10) !important;
+}

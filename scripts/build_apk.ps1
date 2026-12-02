@@ -70,7 +70,8 @@ $Javac    = Join-Path $JavaHome 'bin\javac.exe'
 $Java     = Join-Path $JavaHome 'bin\java.exe'
 $Keytool  = Join-Path $JavaHome 'bin\keytool.exe'
 
-$Keystore = Join-Path $Root 'keystore\dha.p12'
+$Keystore = if ($env:DHA_KEYSTORE) { $env:DHA_KEYSTORE } else { Join-Path $Root 'keystore\dha.p12' }
+if (-not (Test-Path -LiteralPath $Keystore)) { throw "Original signing keystore required: $Keystore" }
 $KsPass   = if ($env:KS_PASS) { $env:KS_PASS } else { 'dha-local' }
 $KsAlias  = if ($env:KS_ALIAS) { $env:KS_ALIAS } else { 'dha' }
 
@@ -228,6 +229,11 @@ Invoke-Native -Exe $Python -NativeArgs @(
 ) -What 'make_update_manifest.py'
 $assets += "assets/hot.zip:$(Join-Path $Build 'hot-assets\hot.zip')"
 $assets += "assets/vosk-model-small-cn.zip:$VoiceModel"
+# The phone skin is injected into the harness page by MainActivity; keep it in the APK so a
+# rootfs rebuild never has to carry it.
+$skin = Join-Path $App 'assets\dha-skin.css'
+Assert-File $skin 'dha-skin.css'
+$assets += "assets/dha-skin.css:$skin"
 foreach ($legalName in @('LICENSE', 'AUTHORS.md', 'NOTICE.md', 'THIRD_PARTY.md', 'DEPENDENCIES.md', 'ARTWORK_RIGHTS.md', 'OPEN_SOURCE_COMPLIANCE.md')) {
     $legalPath = Join-Path $Root $legalName
     Assert-File $legalPath $legalName
@@ -297,7 +303,8 @@ $compileJars = Get-ChildItem (Join-Path $App 'compile-libs') -File -Filter *.jar
 $classpath = (@($AndroidJar) + $libJars + $compileJars) -join ';'
 $sourcesFile = Join-Path $Build 'sources.txt'
 # javac rejects a UTF-8 BOM in an @argfile, so write it without one.
-[System.IO.File]::WriteAllLines($sourcesFile, $sources, (New-Object System.Text.UTF8Encoding($false)))
+$quotedSources = $sources | ForEach-Object { '"' + $_.Replace('\', '/') + '"' }
+[System.IO.File]::WriteAllLines($sourcesFile, $quotedSources, (New-Object System.Text.UTF8Encoding($false)))
 Invoke-Native -Exe $Javac -NativeArgs @(
     '-encoding', 'UTF-8', '-nowarn', '-classpath', $classpath, '-d', $classes, "@$sourcesFile"
 ) -What 'javac'

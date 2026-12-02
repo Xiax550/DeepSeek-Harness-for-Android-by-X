@@ -6,7 +6,9 @@ import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.content.res.ColorStateList;
 import android.text.InputType;
+import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -90,6 +92,15 @@ public final class Panel {
         void rotateRecoveryToken();
 
         void openRecoveryConsole();
+
+        /** Download the APK a checked manifest points at and hand it to the installer. */
+        void onInstallUpdate(String url, long versionCode);
+
+        /** Open the file picker so an APK can be installed by hand. */
+        void onPickApk();
+
+        /** Download and apply a hot package from the manifest. */
+        void onInstallHot(String url);
     }
 
     // Resolved from resources, so values-night/ decides light vs dark. The app
@@ -101,6 +112,9 @@ public final class Panel {
     private final int ACCENT;
     private final int DANGER;
     private final int OK;
+    private final int HAIRLINE;
+    private final int SOFT;
+    private final int SURFACE;
 
     public final View view;
 
@@ -136,43 +150,80 @@ public final class Panel {
         this.ACCENT = ctx.getResources().getColor(R.color.console_accent);
         this.DANGER = ctx.getResources().getColor(R.color.console_danger);
         this.OK = ctx.getResources().getColor(R.color.console_ok);
+        this.HAIRLINE = ctx.getResources().getColor(R.color.console_hairline);
+        this.SOFT = ctx.getResources().getColor(R.color.console_accent_soft);
+        this.SURFACE = ctx.getResources().getColor(R.color.console_surface_alt);
 
         LinearLayout column = new LinearLayout(ctx);
         column.setOrientation(LinearLayout.VERTICAL);
         column.setBackgroundColor(BG);
 
-        // --- header: status + close, no app title -------------------------
+        // --- header: brand, status pill, address, close --------------------
         LinearLayout header = new LinearLayout(ctx);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(16), dp(14), dp(8), dp(10));
+        header.setOrientation(LinearLayout.VERTICAL);
+        header.setPadding(dp(18), dp(18), dp(10), dp(12));
+
+        LinearLayout brand = row();
+        brand.setGravity(Gravity.CENTER_VERTICAL);
+        TextView mark = new TextView(ctx);
+        mark.setText("◆");
+        mark.setTextSize(17);
+        mark.setTextColor(Color.WHITE);
+        mark.setGravity(Gravity.CENTER);
+        mark.setBackground(gradient(ACCENT));
+        LinearLayout.LayoutParams markSize = new LinearLayout.LayoutParams(dp(38), dp(38));
+        brand.addView(mark, markSize);
+
+        LinearLayout titles = new LinearLayout(ctx);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        titles.setPadding(dp(12), 0, dp(8), 0);
+        TextView title = new TextView(ctx);
+        title.setText("DHA 2.0");
+        title.setTextSize(18);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setTextColor(TEXT);
+        titles.addView(title);
+        TextView tagline = new TextView(ctx);
+        tagline.setText("DeepSeek Harness · 本机控制台");
+        tagline.setTextSize(11);
+        tagline.setTextColor(MUTED);
+        titles.addView(tagline);
+        brand.addView(titles, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        header.addView(brand);
+
+        LinearLayout stateRow = row();
+        stateRow.setGravity(Gravity.CENTER_VERTICAL);
+        stateRow.setPadding(0, dp(12), 0, 0);
         status = new TextView(ctx);
-        status.setTextSize(15);
+        status.setTextSize(12);
         status.setTypeface(Typeface.DEFAULT_BOLD);
-        status.setTextColor(TEXT);
-        header.addView(status, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        Button close = ghost("✕");
-        close.setOnClickListener(v -> host.onClose());
-        header.addView(close);
+        status.setPadding(dp(10), dp(4), dp(10), dp(4));
+        stateRow.addView(status);
+        address = new TextView(ctx);
+        address.setTextSize(11);
+        address.setTextColor(MUTED);
+        address.setSingleLine(true);
+        address.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+        address.setPadding(dp(10), 0, 0, 0);
+        stateRow.addView(address, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        header.addView(stateRow);
         column.addView(header);
 
-        address = new TextView(ctx);
-        address.setTextSize(12);
-        address.setTextColor(MUTED);
-        address.setPadding(dp(16), 0, dp(16), dp(10));
-        column.addView(address);
-
         ScrollView scroll = new ScrollView(ctx);
+        scroll.setVerticalScrollBarEnabled(false);
         body = new LinearLayout(ctx);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(dp(16), 0, dp(16), dp(24));
+        body.setPadding(dp(16), dp(2), dp(16), dp(32));
         scroll.addView(body);
         column.addView(scroll, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         // --- server controls ---------------------------------------------
         LinearLayout row = row();
-        row.addView(action("启动", () -> host.startServer()), weight());
+        row.addView(primary("启动", () -> host.startServer()), weight());
         row.addView(action("停止", () -> host.stopServer()), weight());
         row.addView(action("重启", () -> host.restartServer()), weight());
         body.addView(row);
@@ -184,6 +235,8 @@ public final class Panel {
         // --- recovery -------------------------------------------------------
         // First thing under the server buttons, because the states that need it
         // are the states where nothing else on this screen can help.
+        Button computer = primary("连接电脑", () -> RemotePairing.show(ctx));
+        body.addView(computer);
         body.addView(section("恢复模式（harness 起不来时用）"));
         recoveryStatus = hint("");
         recoveryStatus.setTextSize(12);
@@ -203,8 +256,8 @@ public final class Panel {
         recoveryCommand.setTextColor(MUTED);
         recoveryCommand.setTypeface(Typeface.MONOSPACE);
         recoveryCommand.setTextIsSelectable(true);
-        recoveryCommand.setPadding(dp(10), dp(10), dp(10), dp(10));
-        recoveryCommand.setBackground(rounded(CARD, 8));
+        recoveryCommand.setPadding(dp(12), dp(10), dp(12), dp(10));
+        recoveryCommand.setBackground(outlined(CARD, 12));
         body.addView(recoveryCommand);
 
         LinearLayout recoveryRow2 = row();
@@ -231,7 +284,7 @@ public final class Panel {
         command = field("", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         command.setMinLines(2);
         body.addView(command);
-        body.addView(action("保存并应用", () -> {
+        body.addView(primary("保存并应用", () -> {
             Distros.setCommand(editingDistro, command.getText().toString());
             host.onSaveSettings();
         }));
@@ -273,33 +326,35 @@ public final class Panel {
         body.addView(edgeTtsSwitch);
         body.addView(action("测试 Edge 朗读", () -> EdgeTts.speak(ctx, EdgeTts.testText())));
         body.addView(hint("Edge 朗读需要联网；语音由 Microsoft Edge 的在线 Read Aloud 服务生成。"));
-        body.addView(action("保存设置", () -> {
+        body.addView(primary("保存设置", () -> {
             if (saveSettings()) host.onSaveSettings();
         }));
 
-        body.addView(hint("更新源（可留空）。本分支默认不跟随上游：上游的包签名与本应用不同，"
-                + "检查它只会得到装不上的 APK。若你把自己的 update.json 发布出来，填在这里。"));
+        body.addView(hint("更新源。填你自己的 update.json（https，或局域网/本机的 http）。"
+                + "留空则使用内置清单地址；清单里要有 app.versionCode、app.url 和 hot.url，"
+                + "检查到新版本后可以直接在这里下载安装。"));
         updateUrl = field(Updates.configuredUrl() == null ? "" : Updates.configuredUrl(),
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         updateUrl.setHint("https://…/update.json");
         body.addView(updateUrl);
         body.addView(action("保存更新源", () -> {
             String value = updateUrl.getText().toString().trim();
-            if (!value.isEmpty() && !value.startsWith("https://")) {
-                Toast.makeText(ctx, "只接受 https 地址", Toast.LENGTH_SHORT).show();
+            if (!value.isEmpty() && !Updates.acceptableUrl(value)) {
+                Toast.makeText(ctx, "只接受 https，或局域网/本机的 http 地址", Toast.LENGTH_SHORT).show();
                 return;
             }
             Updates.setConfiguredUrl(value);
             Toast.makeText(ctx, value.isEmpty() ? "已清空更新源" : "更新源已保存", Toast.LENGTH_SHORT)
                     .show();
         }));
+        body.addView(primary("检查更新", this::checkUpdate));
+        body.addView(action("从文件安装 APK", host::onPickApk));
+        body.addView(hint("检查只读取清单，不会自动下载；点「下载并安装」才会把 APK 交给系统安装器，"
+                + "系统还会再确认一次。签名不一致时系统会拒绝，这是预期行为。"));
 
         // --- appearance -----------------------------------------------------
         body.addView(hint("配色请在 harness 里改：「设置 → 通用设置 → 外观」有浅色 / 深色 / 跟随系统。"
-                + "那是 harness 自己的实现，本应用不再重复提供一套覆盖。"));
-        body.addView(hint("（早先这里有过一套实验性的外观覆盖：把 harness 的设计变量以 !important "
-                + "写进页面。它能用，但属于对页面内部的深度干预，且实测曾让 WebView 渲染进程崩溃，"
-                + "而 harness 自带的外观已经完全够用，因此已移除。）"));
+                + "那是 harness 自己的实现，本应用只额外注入一层皮肤（assets/dha-skin.css）做背景、卡片与按钮样式。"));
 
         body.addView(section("页面增强"));
         Switch pasteSwitch = new Switch(ctx);
@@ -341,8 +396,10 @@ public final class Panel {
         logView.setTextColor(MUTED);
         logView.setTypeface(Typeface.MONOSPACE);
         logView.setTextIsSelectable(true);
-        logView.setPadding(dp(10), dp(10), dp(10), dp(10));
-        logView.setBackground(rounded(CARD, 8));
+        logView.setPadding(dp(12), dp(10), dp(12), dp(10));
+        logView.setMinHeight(dp(120));
+        logView.setLineSpacing(dp(2), 1f);
+        logView.setBackground(outlined(CARD, 12));
         body.addView(logView);
         body.addView(action("清空日志", () -> {
             App.i().clearServerLog();
@@ -357,6 +414,64 @@ public final class Panel {
     }
 
     // ---------------------------------------------------------------- actions
+
+    /**
+     * Ask the manifest for its newest build and offer to install it.
+     *
+     * <p>Nothing is downloaded here: the check is cheap and repeatable, and the
+     * 400 MB APK should only move when the user has seen the version number and
+     * pressed install.
+     */
+    private void checkUpdate() {
+        Toast.makeText(ctx, "正在检查更新…", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            org.json.JSONObject result = Updates.check("");
+            android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+            main.post(() -> showUpdateResult(result));
+        }, "dha-update-check").start();
+    }
+
+    private void showUpdateResult(org.json.JSONObject result) {
+        android.app.AlertDialog.Builder dialog = new android.app.AlertDialog.Builder(ctx);
+        if (result == null || !result.optBoolean("ok")) {
+            String error = result == null ? "没有返回结果" : result.optString("error", "未知错误");
+            dialog.setTitle("检查更新失败").setMessage(error)
+                    .setPositiveButton("知道了", null).show();
+            return;
+        }
+        org.json.JSONObject app = result.optJSONObject("app");
+        org.json.JSONObject hot = result.optJSONObject("hot");
+        long remoteCode = app == null ? 0 : app.optLong("versionCode", 0);
+        String remoteName = app == null ? "" : app.optString("version", "");
+        String currentHot = Payload.hotVersion();
+        if (currentHot == null || currentHot.isEmpty()) currentHot = Payload.packagedHotVersion();
+        String hotName = hot == null ? "" : hot.optString("version", "");
+        boolean appNewer = remoteCode > App.appVersionCode();
+        boolean hotNewer = UpdatePolicy.newerHot(hotName, currentHot);
+
+        StringBuilder text = new StringBuilder();
+        text.append("当前：").append(BuildInfo.APP_VERSION).append("（").append(App.appVersionCode()).append("）");
+        if (currentHot != null && !currentHot.isEmpty()) text.append("\n热包：").append(currentHot);
+        if (!remoteName.isEmpty()) {
+            text.append("\n\n清单：").append(remoteName).append("（").append(remoteCode).append("）");
+        }
+        if (hotName != null && !hotName.isEmpty()) text.append("\n热包：").append(hotName);
+        text.append("\n\n");
+        if (!appNewer && !hotNewer) text.append("已经是最新版本。");
+        else text.append("可以更新。");
+
+        dialog.setTitle(appNewer ? "发现新版本" : (hotNewer ? "发现新热包" : "已是最新版本"))
+                .setMessage(text.toString())
+                .setNegativeButton("关闭", null);
+        if (appNewer) {
+            String url = app.optString("url", "");
+            dialog.setPositiveButton("下载并安装", (d, w) -> host.onInstallUpdate(url, remoteCode));
+        } else if (hotNewer) {
+            String url = hot.optString("url", "");
+            dialog.setPositiveButton("应用热包", (d, w) -> host.onInstallHot(url));
+        }
+        dialog.show();
+    }
 
     /**
      * Put the clipboard's text into the API-key field.
@@ -440,8 +555,10 @@ public final class Panel {
                 label = "已停止";
         }
         status.setText(label);
-        status.setTextColor(state == ServerBus.State.ERROR ? DANGER
-                : state == ServerBus.State.RUNNING ? OK : TEXT);
+        int tone = state == ServerBus.State.ERROR ? DANGER
+                : state == ServerBus.State.RUNNING ? OK : ACCENT;
+        status.setTextColor(tone);
+        status.setBackground(rounded(tint(tone), 999));
         address.setText(ServerBus.url() == null
                 ? (ServerBus.error() == null ? "尚未就绪" : ServerBus.error())
                 : ServerBus.url());
@@ -454,8 +571,8 @@ public final class Panel {
         for (Distros.Distro distro : Distros.list(ctx)) {
             LinearLayout card = new LinearLayout(ctx);
             card.setOrientation(LinearLayout.VERTICAL);
-            card.setPadding(dp(12), dp(10), dp(12), dp(10));
-            card.setBackground(rounded(CARD, 10));
+            card.setPadding(dp(14), dp(12), dp(14), dp(12));
+            card.setBackground(outlined(CARD, 14));
 
             TextView name = new TextView(ctx);
             name.setTextSize(14);
@@ -586,13 +703,21 @@ public final class Panel {
         return lp;
     }
 
-    private TextView section(String text) {
-        TextView view = new TextView(ctx);
-        view.setText(text);
-        view.setTextSize(12);
-        view.setTextColor(MUTED);
-        view.setPadding(0, dp(18), 0, dp(6));
-        return view;
+    private View section(String text) {
+        LinearLayout layout = row();
+        layout.setGravity(Gravity.CENTER_VERTICAL);
+        layout.setPadding(0, dp(22), 0, dp(8));
+        View bar = new View(ctx);
+        bar.setBackground(rounded(ACCENT, 2));
+        layout.addView(bar, new LinearLayout.LayoutParams(dp(4), dp(14)));
+        TextView label = new TextView(ctx);
+        label.setText(text);
+        label.setTextSize(12);
+        label.setTypeface(Typeface.DEFAULT_BOLD);
+        label.setTextColor(TEXT);
+        label.setPadding(dp(9), 0, 0, 0);
+        layout.addView(label);
+        return layout;
     }
 
     private TextView hint(String text) {
@@ -600,6 +725,7 @@ public final class Panel {
         view.setText(text);
         view.setTextSize(11);
         view.setTextColor(MUTED);
+        view.setLineSpacing(dp(2), 1f);
         view.setPadding(0, dp(6), 0, dp(2));
         return view;
     }
@@ -609,10 +735,21 @@ public final class Panel {
         button.setText(label);
         button.setAllCaps(false);
         button.setTextSize(13);
-        button.setBackground(rounded(CARD, 8));
+        button.setBackground(outlined(CARD, 12));
         button.setTextColor(TEXT);
-        button.setPadding(dp(8), dp(6), dp(8), dp(6));
+        button.setMinHeight(dp(42));
+        button.setPadding(dp(10), dp(8), dp(10), dp(8));
+        button.setStateListAnimator(null);
         button.setOnClickListener(v -> run.run());
+        return button;
+    }
+
+    /** The one action a section is really about; everything else stays quiet. */
+    private Button primary(String label, Runnable run) {
+        Button button = action(label, run);
+        button.setBackground(gradient(ACCENT));
+        button.setTextColor(Color.WHITE);
+        button.setTypeface(Typeface.DEFAULT_BOLD);
         return button;
     }
 
@@ -621,6 +758,8 @@ public final class Panel {
         });
         button.setBackgroundColor(Color.TRANSPARENT);
         button.setMinWidth(dp(40));
+        button.setMinHeight(dp(40));
+        button.setTextColor(MUTED);
         return button;
     }
 
@@ -631,8 +770,8 @@ public final class Panel {
         edit.setInputType(inputType);
         edit.setTextColor(TEXT);
         edit.setHintTextColor(MUTED);
-        edit.setBackground(rounded(CARD, 8));
-        edit.setPadding(dp(10), dp(8), dp(10), dp(8));
+        edit.setBackground(outlined(SURFACE, 12));
+        edit.setPadding(dp(12), dp(10), dp(12), dp(10));
         return edit;
     }
 
@@ -642,7 +781,9 @@ public final class Panel {
         toggle.setTextSize(13);
         toggle.setTextColor(TEXT);
         toggle.setTag(key);
-        toggle.setPadding(0, dp(6), 0, dp(6));
+        toggle.setPadding(0, dp(8), 0, dp(8));
+        toggle.setThumbTintList(ColorStateList.valueOf(ACCENT));
+        toggle.setTrackTintList(ColorStateList.valueOf(tint(ACCENT)));
         boolean defaultValue = !"keepAwake".equals(key);
         toggle.setChecked(App.i().prefs.getBoolean(key, defaultValue));
         toggle.setOnCheckedChangeListener((v, checked) -> {
@@ -657,6 +798,31 @@ public final class Panel {
         drawable.setColor(color);
         drawable.setCornerRadius(dp(radiusDp));
         return drawable;
+    }
+
+    private GradientDrawable outlined(int color, int radiusDp) {
+        GradientDrawable drawable = rounded(color, radiusDp);
+        drawable.setStroke(dp(1), HAIRLINE);
+        return drawable;
+    }
+
+    private GradientDrawable gradient(int color) {
+        GradientDrawable drawable = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{color, blend(color, Color.WHITE, 0.32f)});
+        drawable.setCornerRadius(dp(12));
+        return drawable;
+    }
+
+    private static int blend(int a, int b, float ratio) {
+        float rest = 1 - ratio;
+        return Color.argb(255,
+                Math.round(Color.red(a) * rest + Color.red(b) * ratio),
+                Math.round(Color.green(a) * rest + Color.green(b) * ratio),
+                Math.round(Color.blue(a) * rest + Color.blue(b) * ratio));
+    }
+
+    private static int tint(int color) {
+        return Color.argb(28, Color.red(color), Color.green(color), Color.blue(color));
     }
 
     private int dp(int value) {        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value,

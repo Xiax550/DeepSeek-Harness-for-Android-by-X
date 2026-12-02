@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Store } from '../src/store.mjs';
+import { Engine } from '../src/engine.mjs';
+import { Memory } from '../src/memory.mjs';
+test('restart retains sessions but never replays unfinished actions', () => {
+  const store = new Store();
+  const engine = new Engine(async () => true, { store });
+  const session = engine.createSession({ workspaceId: 'w' });
+  engine.submit({ sessionId: session.id, workspaceId: 'w', title: 'status', action: 'phone.status' });
+  const restarted = new Engine(async () => { throw new Error('must not execute'); }, { store });
+  assert.equal(restarted.hostId, engine.hostId);
+  assert.equal(restarted.snapshot().sessions[0].id, session.id);
+  assert.equal(restarted.snapshot().tasks[0].status, 'cancelled');
+  engine.close(); restarted.close(); store.close();
+});
+test('approval expiry fails closed', () => {
+  let now = 0;
+  const engine = new Engine(async () => true, { now: () => now, approvalMs: 10 });
+  const session = engine.createSession({ workspaceId: 'w' });
+  const task = engine.submit({ sessionId: session.id, workspaceId: 'w', title: 'tap', action: 'phone.tap', params: { x: 1, y: 1 } });
+  now = 11;
+  assert.throws(() => engine.decide(task.id, task.approvalId, true), /expired/);
+  assert.equal(engine.snapshot().tasks[0].status, 'cancelled');
+});
+test('concurrent memory edits retain both branches and deletion tombstones', () => {
+  const store = new Store();
+  const a = new Memory(store, 'a'), b = new Memory(undefined, 'b');
+  a.write({ workspace: 'w', content: 'original' });
+  b.merge(a.export().changes);
+  const original = a.list('w')[0];
+  a.write({ workspace: 'w', entityId: original.entityId, parents: [original.changeId], content: 'left' });
+  b.write({ workspace: 'w', entityId: original.entityId, parents: [original.changeId], content: 'right' });
+  a.merge(b.export().changes);
+  assert.equal(a.list('w').length, 2);
+  a.write({ workspace: 'w', entityId: original.entityId, parents: a.list('w').map(c => c.changeId), content: '', deleted: true });
+  a.merge(b.export().changes);
+  assert.equal(a.list('w').length, 0, 'tombstones stay hidden from the live list');
+  assert.equal(a.list('w', { includeDeleted: true }).length, 1);
+  assert.equal(a.list('w', { includeDeleted: true })[0].deleted, true);
+  assert.deepEqual(new Memory(store, 'a').list('w'), a.list('w'));
+  store.close();
+});
+test('invalid memory batch is atomic and cannot cross workspace parents', () => {
+  const m = new Memory(undefined, 'a');
+  m.write({ workspace: 'w', content: 'original' });
+  const original = m.list('w')[0];
+  assert.throws(() => m.write({ workspace: 'other', entityId: original.entityId, parents: [original.changeId], content: 'bad' }));
+  assert.equal(m.export().changes.length, 1);
+});

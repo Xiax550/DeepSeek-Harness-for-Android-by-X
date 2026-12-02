@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>DHA 2.0 · 控制台</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/ui.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">◆</span>
+    <div class="brand-text">
+      <strong>DHA<span class="brand-version">2.0</span></strong>
+      <span class="brand-sub">DeepSeek Harness · 本机控制台</span>
+    </div>
+  </div>
+  <div class="top-actions">
+    <span id="connection" class="pill">未连接</span>
+    <button id="theme-toggle" class="ghost icon" type="button" title="切换主题">◑</button>
+    <button id="disconnect" class="ghost" type="button" title="断开连接">断开</button>
+  </div>
+</header>
+
+<section id="login">
+  <div class="login-card">
+    <div class="login-mark" aria-hidden="true">◆</div>
+    <h1>连接本机主机</h1>
+    <p class="muted">令牌在主机启动日志里：<code>Bearer token: …</code></p>
+    <form id="login-form">
+      <label class="field-label">访问令牌<input id="token" type="password" required autocomplete="off" placeholder="粘贴 Bearer token"></label>
+      <button class="primary wide" type="submit">连接主机</button>
+    </form>
+    <p class="login-hint">桌面版会自动读取令牌并登录。</p>
+  </div>
+</section>
+
+<main id="workspace" hidden>
+  <aside>
+    <label class="field-label">工作区<input id="scope" value="default" maxlength="256"></label>
+    <button id="new-session" class="primary wide" type="button">＋ 新建会话</button>
+    <p class="nav-title">最近会话</p>
+    <nav id="sessions" class="session-list"></nav>
+    <div class="nav-rows">
+      <button id="memory-tab" class="nav-row" type="button"><span aria-hidden="true">◈</span>记忆</button>
+      <button id="plugins-tab" class="nav-row" type="button"><span aria-hidden="true">▣</span>插件</button>
+      <button id="phone-tab" class="nav-row" type="button"><span aria-hidden="true">◉</span>手机</button>
+    </div>
+    <p class="aside-foot">DHA 2.0 · alpha.3<br>仅监听 127.0.0.1</p>
+  </aside>
+
+  <section class="content">
+    <div class="toolbar">
+      <div>
+        <h1 id="heading">会话</h1>
+        <p id="subheading" class="muted">选择或新建一个会话开始对话</p>
+      </div>
+      <button id="phone-status" class="ghost" type="button">◉ 手机状态</button>
+    </div>
+    <p id="error" class="error" role="alert" hidden></p>
+    <div id="tasks" class="thread" aria-live="polite"></div>
+    <form id="composer" class="composer">
+      <textarea id="prompt" placeholder="给 DHA 发消息…（Ctrl / ⌘ + Enter 发送）" maxlength="24000" required></textarea>
+      <button class="primary send" type="submit">发送</button>
+    </form>
+
+    <section id="memory" class="panel" hidden>
+      <div class="panel-head"><h2>共享记忆</h2><button id="phone-sync" class="ghost" type="button">同步手机记忆</button></div>
+      <form id="memory-form" class="card">
+        <label class="field-label">新记忆<textarea id="memory-content" required maxlength="20000" placeholder="写下值得记住的事实、偏好或决定"></textarea></label>
+        <div class="row"><button class="primary" type="submit">保存记忆</button><span id="sync-state" class="muted" role="status"></span></div>
+      </form>
+      <div id="memories" class="memory-list"></div>
+    </section>
+
+    <section id="plugins" class="panel" hidden>
+      <div class="panel-head"><h2>插件</h2><span class="tag">只读动作</span></div>
+      <p id="plugin-note" class="muted" role="status"></p>
+      <div id="plugin-list" class="card-grid"></div>
+    </section>
+
+    <section id="phone" class="panel" hidden>
+      <div class="panel-head"><h2>手机控制</h2><span class="tag">需手机端确认</span></div>
+      <p id="phone-note" class="muted" role="status"></p>
+      <div id="phone-controls"></div>
+      <div class="panel-head"><h2>手机任务</h2><span class="tag">最近 8 条</span></div>
+      <div id="phone-tasks" class="thread compact" aria-live="polite"></div>
+    </section>
+  </section>
+</main>
+<script src="/app.js" type="module"></script>
+</body>
+</html>

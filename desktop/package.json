@@ -1,0 +1,27 @@
+{
+  "name": "dha-next",
+  "version": "2.0.0-alpha.4",
+  "private": true,
+  "type": "module",
+  "main": "packages/desktop/main.cjs",
+  "description": "DHA 2.0: Android client/bridge + Windows host, shared protocol and long-term memory.",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "imports": {
+    "#core/*": "./packages/core/src/*",
+    "#host/*": "./packages/host/src/*",
+    "#android/*": "./packages/android-bridge/src/*"
+  },
+  "scripts": {
+    "test": "node scripts/test.mjs",
+    "memory:sync": "node scripts/memory-sync.mjs",
+    "backup": "node scripts/backup.mjs",
+    "host": "node packages/host/bin/dha-host.mjs",
+    "host:demo": "node packages/host/bin/dha-host.mjs --demo",
+    "desktop": "electron packages/desktop/main.cjs"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0"
+  }
+}

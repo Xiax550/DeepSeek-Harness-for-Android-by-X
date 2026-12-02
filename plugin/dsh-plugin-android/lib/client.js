@@ -28,7 +28,7 @@ window.__ModuleLoader__.load({
 			navBall: "悬浮球",
 			navVersion: "版本更新",
 			author: "作者：夏侯玲文",
-			ballTitle: "悬浮球外观",
+			ballTitle: "行为与交互",
 			ballRunning: "运行中",
 			ballStopped: "已关闭",
 			ballHint: "球的设置与原生面板共用同一份数据；关掉后仍可在这里重新打开。",
@@ -42,7 +42,7 @@ window.__ModuleLoader__.load({
 			ballFailed: "操作失败",
 			ballGrant: "去授权",
 			ballStatusRow: "显示状态行",
-			ballStatusRowDesc: "关掉后球上只留鲸鱼和环，不显示文字。",
+			ballStatusRowDesc: "关掉后只保留角色图标和进度环，不显示文字。",
 			ballThinkRow: "显示「思考中」",
 			ballThinkRowDesc: "关掉后思考时不出现文字（环仍可显示）。",
 			ballRingRow: "显示进度环",
@@ -131,7 +131,7 @@ window.__ModuleLoader__.load({
 			chromeAcrylic: "透明模糊",
 			chromeSolid: "始终纯色",
 			virtualDisplay: "启用虚拟副屏",
-			virtualDisplayHint: "开启后通过 Shizuku 创建后台任务屏幕；应用启动和无障碍读屏、点击、滑动都在副屏执行，主屏保持可正常使用。",
+			virtualDisplayHint: "通过 Shizuku 按主屏分辨率创建任务副屏；任务结束后自动关闭，下次需要时重新创建。可在对话中要求启用或使用 ui virtual on。",
 			edgeTts: "Edge 在线语音朗读",
 			edgeTtsHint: "任务完成、中断、失败或需要你授权时，用 Edge 播放对应的简短语音提示；需要联网。",
 			edgeTtsTest: "测试朗读",
@@ -212,7 +212,7 @@ window.__ModuleLoader__.load({
 			phoneBall: "悬浮球",
 			phoneBallHint: "按住说话（松开即发送），点一下在旁边弹出输入框；拖动可移动，消息会在球上方冒泡显示。",
 			phoneBallLook: "外观",
-			phoneBallLookHint: "这里改的是球的样子和大小；球体本身的材质、阴影与原生动效在外壳里，热包换不掉。",
+			phoneBallLookHint: "",
 			phoneBallSize: "大小",
 			phoneBallSizeHint: "54–120 dp；默认 54 dp，松手即生效。",
 			phoneBallSizeSmall: "小",
@@ -220,9 +220,9 @@ window.__ModuleLoader__.load({
 			phoneBallSizeLarge: "大",
 			phoneBallSizeHuge: "特大",
 			phoneBallImage: "图标",
-			phoneBallBuiltin: "内置（大肥鱼）",
+			phoneBallBuiltin: "内置（角色上半身）",
 			phoneBallPick: "选择图片…",
-			phoneBallImageHint: "预设随热包下发，是矢量图，放到多大都清晰；自定义图片选好后可拖动、双指缩放，选择实际显示的区域。",
+			phoneBallImageHint: "PNG / JPG / WebP",
 			phoneBallCustom: "自定义图片：",
 			phoneBallPresetDeep: "深海鲸",
 			phoneBallPresetLine: "线条鲸",
@@ -262,7 +262,7 @@ window.__ModuleLoader__.load({
 			ballFailed: "Failed",
 			ballGrant: "Grant it",
 			ballStatusRow: "Show the status line",
-			ballStatusRowDesc: "Off: only the whale companion and progress ring, no text.",
+			ballStatusRowDesc: "Off: only the character icon and progress ring, no text.",
 			ballThinkRow: "Show \"thinking\"",
 			ballThinkRowDesc: "Off: no text while thinking (the ring can stay).",
 			ballRingRow: "Show the progress ring",
@@ -351,7 +351,7 @@ window.__ModuleLoader__.load({
 			chromeAcrylic: "Blurred",
 			chromeSolid: "Solid",
 			virtualDisplay: "Enable virtual display",
-			virtualDisplayHint: "Creates a background task display through Shizuku. App launches and accessibility reads, taps and swipes target it while the main screen stays usable.",
+			virtualDisplayHint: "Creates a task display matching the main screen through Shizuku. It closes after tasks finish and is recreated when needed. Use ui virtual on in a command or ask in chat.",
 			edgeTts: "Edge online read-aloud",
 			edgeTtsHint: "Plays a short Edge voice cue when a task completes, stops, fails, or needs your approval. Requires network access.",
 			edgeTtsTest: "Test voice",
@@ -432,7 +432,7 @@ window.__ModuleLoader__.load({
 			phoneBall: "Floating ball",
 			phoneBallHint: "Hold to talk (sending on release); tap for an input box beside it. Drag to move; the bubble above it reports what happened.",
 			phoneBallLook: "Appearance",
-			phoneBallLookHint: "This changes the mark and the size only; the ball's material, shadow and native motion live in the shell, where a hot package cannot reach.",
+			phoneBallLookHint: "",
 			phoneBallSize: "Size",
 			phoneBallSizeHint: "54–120 dp, default 54 dp, applied on release.",
 			phoneBallSizeSmall: "Small",
@@ -440,9 +440,9 @@ window.__ModuleLoader__.load({
 			phoneBallSizeLarge: "Large",
 			phoneBallSizeHuge: "Huge",
 			phoneBallImage: "Picture",
-			phoneBallBuiltin: "Built-in whale companion",
+			phoneBallBuiltin: "Built-in character portrait",
 			phoneBallPick: "Choose a picture…",
-			phoneBallImageHint: "The presets ship with the hot package as vectors. After choosing a custom image, drag and pinch to select the area shown in the ball.",
+			phoneBallImageHint: "PNG / JPG / WebP",
 			phoneBallCustom: "Custom picture: ",
 			phoneBallPresetDeep: "Deep whale",
 			phoneBallPresetLine: "Outline whale",
@@ -972,7 +972,7 @@ html[data-ds-dark-theme] .dsa-root{--dsa-ball-fill:transparent}
 					onChange: (on) => run(on ? t("ballShown") : t("ballHidden"),
 						() => props.call(on ? "/ball/start" : "/ball/stop", {}))
 				}),
-				h("div", { className: "dsa-row" },
+				props.showSize !== false ? h("div", { className: "dsa-row" },
 					h("span", { className: "dsa-title" }, t("ballSize")),
 					h("div", { className: "dsa-row" }, sizes.map((value) => h(Button, {
 						key: value,
@@ -981,7 +981,7 @@ html[data-ds-dark-theme] .dsa-root{--dsa-ball-fill:transparent}
 							setSize(value);
 							run(t("saved"), () => props.call("/ball/config", { size: value }));
 						}
-					}, value + "dp")))),
+					}, value + "dp")))) : null,
 				// The ball's own behaviour. Everything defaults to what the ball already
 				// did, so an existing user sees no change until they touch a row.
 				h(ToggleRow, {
@@ -1040,11 +1040,11 @@ html[data-ds-dark-theme] .dsa-root{--dsa-ball-fill:transparent}
 					h(Button, { variant: "outline", size: "sm",
 						onClick: () => run(t("ballResetDone"), () => props.call("/ball/reset-position", {})) },
 						t("ballResetRow"))),
-				h("div", { className: "dsa-actions" },
+				props.showSize !== false ? h("div", { className: "dsa-actions" },
 					h(Button, { variant: "outline", size: "sm",
 						onClick: () => run(t("busy"), () => props.call("/ball/pick-image", {})) }, t("ballPick")),
 					h(Button, { variant: "ghost", size: "sm",
-						onClick: () => run(t("saved"), () => props.call("/ball/config", { image: "" })) }, t("ballClear"))),
+						onClick: () => run(t("saved"), () => props.call("/ball/config", { image: "" })) }, t("ballClear"))) : null,
 				message === "" ? null : h("p", { className: "dsa-hint" }, message),
 				needsPermission
 					? h("div", { className: "dsa-actions" },
@@ -1803,8 +1803,11 @@ html[data-ds-dark-theme] .dsa-root{--dsa-ball-fill:transparent}
 
 		function PhoneCard(props) {
 			const t = props.t;
+			const api = bridge();
+			const portraitUrl = api ? api.base + '/ball/portrait?token=' + encodeURIComponent(api.token || '') : null;
 			const [state, setState] = react.useState(null);
 			const [ballSize, setBallSize] = react.useState("");
+			const [appearanceMessage, setAppearanceMessage] = react.useState("");
 			react.useEffect(() => {
 				if (bridge() === null) return undefined;
 				let cancelled = false;
@@ -1857,10 +1860,12 @@ html[data-ds-dark-theme] .dsa-root{--dsa-ball-fill:transparent}
 
 			const ask = async (path, body) => {
 				try {
-					await call(path, body);
+					const result = await call(path, body);
+					if (result?.ok === false) throw new Error(result.error || t("ballFailed"));
+					setAppearanceMessage(result?.message || t("saved"));
 					if (props.onChanged) await props.onChanged();
 				} catch (error) {
-					/* the page (or the toast) is the answer */
+					setAppearanceMessage(String(error.message || error));
 				}
 			};
 
@@ -1898,15 +1903,14 @@ html[data-ds-dark-theme] .dsa-root{--dsa-ball-fill:transparent}
 				onClick: () => applySize(dp, true)
 			}, label + " " + dp);
 			return h("div", null,
-				h(Group, { title: t("phoneTitle") },
+				props.part !== "appearance" ? h(Group, { title: t("phoneTitle") },
 					h(Card, null,
 						grantRow(t("phoneScreen"), state.service === true, "/a11y/request"),
-						grantRow(t("phoneOverlay"), state.overlay === true, "/overlay/request"),
 						grantRow(t("phoneMic"), state.microphone === true, "/mic/request")),
-					h("p", { className: "dsa-hint" }, t("phoneHint"))),
+					h("p", { className: "dsa-hint" }, t("phoneHint"))) : null,
 
-				h(Group, { title: t("phoneBall") },
-					h(Card, null,
+				props.part !== "permissions" ? h(Group, { title: t("phoneBallLook") },
+					props.part !== "appearance" ? h(Card, null,
 						h("div", { className: "dsa-spread" },
 							h("div", { className: "dsa-copy" },
 								h("span", { className: "dsa-title" }, ball ? t("phoneBallOn") : t("phoneBallOff")),
@@ -1915,7 +1919,7 @@ html[data-ds-dark-theme] .dsa-root{--dsa-ball-fill:transparent}
 								variant: ball ? "outline" : "primary",
 								size: "sm",
 								onClick: () => ask(ball ? "/ball/stop" : "/ball/start", {})
-							}, ball ? t("phoneDisable") : t("phoneEnable")))),
+							}, ball ? t("phoneDisable") : t("phoneEnable")))) : null,
 
 					h(Card, null,
 						h("div", { className: "dsa-ballRow" },
@@ -1924,7 +1928,9 @@ html[data-ds-dark-theme] .dsa-root{--dsa-ball-fill:transparent}
 								h("div", {
 									className: "dsa-ball",
 									style: { width: previewPx + "px", height: previewPx + "px" }
-								}, selected === null ? null : h(BallMark, { size: markPx, paths: selected.paths }))),
+								}, selected === null ? null : selected.builtin && portraitUrl
+									? h('img', { src: portraitUrl, alt: t('phoneBallBuiltin'), width: previewPx, height: previewPx, style: { objectFit: 'contain' } })
+									: h(BallMark, { size: markPx, paths: selected.paths }))),
 							h("div", { className: "dsa-ballSide" },
 								h("div", { className: "dsa-field" },
 									h("label", { className: "dsa-fieldLabel" }, t("phoneBallSize") + " · " + ballDp + " dp"),
@@ -1957,7 +1963,7 @@ html[data-ds-dark-theme] .dsa-root{--dsa-ball-fill:transparent}
 										onClick: () => ask("/ball/config", { image: preset.builtin ? "" : presetPath(preset) })
 									},
 										h("span", { className: "dsa-presetMark", "data-builtin": preset.builtin === true },
-											h(BallMark, { size: 18, paths: preset.paths })),
+											preset.builtin && portraitUrl ? h('img', { src: portraitUrl, alt: '', width: 24, height: 24 }) : h(BallMark, { size: 18, paths: preset.paths })),
 										t(preset.label)))),
 									custom ? h("p", { className: "dsa-hint dsa-mono" }, t("phoneBallCustom") + image) : null,
 									distroPath === "" ? h("p", { className: "dsa-hint" }, t("phoneBallPresetMissing")) : null,
@@ -1965,9 +1971,10 @@ html[data-ds-dark-theme] .dsa-root{--dsa-ball-fill:transparent}
 										h(Button, {
 										variant: "outline", size: "sm",
 										onClick: () => ask("/ball/pick-image", {})
-										}, t("phoneBallPick"))),
+										}, t("phoneBallPick")),
+										h(Button, { variant: "ghost", size: "sm", onClick: () => ask("/ball/config", { image: "" }) }, t("ballClear"))),
 									h("p", { className: "dsa-hint" }, t("phoneBallImageHint")))))),
-					h("p", { className: "dsa-hint" }, t("phoneBallLookHint"))));
+					appearanceMessage ? h("p", { role: "status", className: "dsa-hint" }, appearanceMessage) : null) : null);
 		}
 
 		/* ==== @ball-inbox:begin — the ball's own thread: queue drain, identity, recovery. Tested by test/ball-inbox.test.mjs ==== */
@@ -3155,6 +3162,41 @@ html[data-ds-dark-theme] .dsa-root{--dsa-ball-fill:transparent}
 			return data;
 		}
 
+		function RecommendedSection() {
+			const [data, setData] = react.useState(null);
+			const [busy, setBusy] = react.useState(false);
+			const [error, setError] = react.useState('');
+			const [notice, setNotice] = react.useState('');
+			const mounted = react.useRef(false);
+			const locked = react.useRef(false);
+			const load = async (action = 'status') => {
+				if (locked.current) return;
+				locked.current = true; setBusy(true); setError(''); setNotice('');
+				try {
+					const result = await call('/recommended/character', { action });
+					if (!result.ok) throw new Error(result.error || '插件操作失败');
+					if (mounted.current) { setData(result); setNotice(action === 'install' ? '角色插件已安装' : action === 'uninstall' ? '角色插件已卸载' : ''); }
+				} catch (e) { if (mounted.current) setError(e.message); }
+				finally { locked.current = false; if (mounted.current) setBusy(false); }
+			};
+			react.useEffect(() => { mounted.current = true; load(); return () => { mounted.current = false; }; }, []);
+			const api = bridge();
+			return h('div', { className: 'dsa-root' },
+				h('h2', { className: 'dsa-heading' }, '悬浮窗样式'),
+				h('section', { style: { padding: '16px 0', borderTop: '1px solid var(--dsw-alias-border-l2, #ccc)' } },
+					data?.available && api ? h('img', { src: api.base + '/recommended/character/preview?token=' + encodeURIComponent(api.token || ''), alt: 'DHA 悬浮角色预览', width: 96, height: 112, style: { objectFit: 'contain', display: 'block', marginBottom: 12 } }) : null,
+					h('h3', { className: 'dsa-groupTitle' }, 'DHA 悬浮角色'),
+					h('p', { className: 'dsa-hint' }, '服装、表情与动作 · 离线资源插件'),
+					h('p', { role: 'status' }, busy ? '正在处理…' : data?.installed ? `已安装 ${data.version}` : '未安装'),
+					error ? h('p', { role: 'alert' }, error) : null,
+					notice ? h('p', { role: 'status' }, notice) : null,
+					h('div', { className: 'dsa-actions' },
+						h('button', { type: 'button', className: 'dsa-button', disabled: busy, onClick: () => load() }, '刷新'),
+						data?.available ? h('button', { type: 'button', className: 'dsa-button', disabled: busy, onClick: () => load('install') }, !data.installed ? '安装' : data.version !== data.availableVersion ? '更新' : '重新安装') : null,
+						data?.installed ? h('button', { type: 'button', className: 'dsa-button', disabled: busy, onClick: () => { if (globalThis.confirm('卸载角色插件？悬浮窗输入和结果显示仍保留。')) load('uninstall'); } }, '卸载') : null),
+					data && !data.available ? h('p', { className: 'dsa-hint' }, '角色资源尚未就绪') : null));
+		}
+
 		function MemorySection() {
 			const [data, setData] = react.useState(null);
 			const [error, setError] = react.useState('');
@@ -3165,6 +3207,9 @@ html[data-ds-dark-theme] .dsa-root{--dsa-ball-fill:transparent}
 			const [offset, setOffset] = react.useState(0);
 			const [editing, setEditing] = react.useState(null);
 			const [draft, setDraft] = react.useState('');
+			const [factKey, setFactKey] = react.useState('');
+			const [expiry, setExpiry] = react.useState('');
+			const [exportPicker, setExportPicker] = react.useState(false);
 			const [level, setLevel] = react.useState('fact');
 			const [project, setProject] = react.useState('全局');
 			const [scopeMode, setScopeMode] = react.useState('global');
@@ -3208,6 +3253,7 @@ html[data-ds-dark-theme] .dsa-root{--dsa-ball-fill:transparent}
 			const open = row => {
 				const scope = row?.workspace || workspace || '*';
 				setEditing(row || {}); setDraft(row?.content || ''); setLevel(row?.level || 'fact'); setProject(row?.project || '全局');
+				setFactKey(row?.fact_key || ''); setExpiry(row?.expires_at ? new Date(row.expires_at - new Date(row.expires_at).getTimezoneOffset() * 60000).toISOString().slice(0, 10) : '');
 				setScopeMode(scope === '*' ? 'global' : 'workspace'); setScopePath(scope === '*' ? '' : scope); setNotice('');
 			};
 			const configure = config => reload({ action: 'configure', config });
@@ -3220,6 +3266,8 @@ html[data-ds-dark-theme] .dsa-root{--dsa-ball-fill:transparent}
 					h(ToggleRow, { title: '启用记忆', checked: data.enabled, disabled: busy, onChange: enabled => configure({ enabled }) }),
 						h('div', { className: 'dsa-memoryTabs', role: 'tablist', 'aria-label': '记忆页面' }, ...[['manage', '记忆'], ['review', '回忆'], ['forget', '遗忘']].map(([value, title]) => h('button', { type: 'button', role: 'tab', key: value, className: 'dsa-memoryTab', 'aria-selected': tab === value, onClick: () => setTab(value) }, title))),
 						tab === 'forget' ? h('section', { role: 'tabpanel', 'aria-label': '遗忘' },
+							h(ToggleRow, { title: '定时清理测试文件', checked: data.forgetTestFiles, disabled: busy || !data.enabled, onChange: forgetTestFiles => configure({ forgetTestFiles }) }),
+							h('label', null, '测试文件保留时间', h('select', { className: 'dsa-input', value: data.testRetentionDays || 7, disabled: busy, onChange: e => configure({ testRetentionDays: Number(e.target.value) }) }, ...[1, 3, 7, 14, 30, ...( [1, 3, 7, 14, 30].includes(data.testRetentionDays || 7) ? [] : [data.testRetentionDays])].map(days => h('option', { key: days, value: days }, `${days} 天`)))),
 							h(ToggleRow, { title: '定时遗忘', checked: data.forgetEnabled, disabled: busy || !data.enabled || !data.forgetting?.available, onChange: forgetEnabled => {
 								if (!forgetEnabled || globalThis.confirm(`启用后将在全部工作区清理${data.forgetScope === 'all' ? '符合条件的闲置会话' : '自动化产生的会话（含刷 B 站任务，人工追加聊天后受保护）'}：闲置 ${data.forgetArchiveDays} 天先归档，归档后再保留 ${data.forgetDeleteDays} 天将永久删除，无法恢复。正在执行、置顶、带附件和未完成回忆的会话默认受保护。是否启用？`)) configure({ forgetEnabled, reviewCleanup: false });
 							} }),
@@ -3241,7 +3289,7 @@ html[data-ds-dark-theme] .dsa-root{--dsa-ball-fill:transparent}
 							} }),
 							h('div', { className: 'dsa-memoryStatus', role: 'status' }, h('strong', null, data.forgetting?.running ? '遗忘整理中' : data.forgetting?.message || '尚未执行遗忘'),
 								data.forgetting?.checkedAt ? h('span', null, new Date(data.forgetting.checkedAt).toLocaleString()) : null),
-							button('立即检查', () => reload({ action: 'forget' }), !data.enabled || !data.forgetEnabled || data.forgetting?.running || !data.forgetting?.available)) : tab === 'review' ? h('section', { role: 'tabpanel', 'aria-label': '回忆' },
+							button('立即检查', () => reload({ action: 'forget' }), !data.enabled || !(data.forgetEnabled || data.forgetTestFiles) || data.forgetting?.running || !data.forgetting?.available)) : tab === 'review' ? h('section', { role: 'tabpanel', 'aria-label': '回忆' },
 						h(ToggleRow, { title: '定时回忆', checked: data.reviewEnabled, disabled: busy || !data.enabled || !data.review?.available, onChange: reviewEnabled => {
 							if (!reviewEnabled || globalThis.confirm('回忆会将全部工作区尚未整理的对话发送给默认模型，以补记和精简记忆，可能产生模型费用。是否启用定时回忆？')) configure({ reviewEnabled, reviewTimeZone: zone });
 						} }),
@@ -3271,16 +3319,30 @@ html[data-ds-dark-theme] .dsa-root{--dsa-ball-fill:transparent}
 						h('div', { className: 'dsa-memoryFilters' }, h('select', { className: 'dsa-input', 'aria-label': '筛选记忆工作区', value: workspace, disabled: busy, onChange: e => { setWorkspace(e.target.value); setOffset(0); } },
 						h('option', { value: '' }, '全部工作区'),
 						...data.workspaces.map(row => h('option', { key: row.workspace, value: row.workspace }, `${row.workspace === '*' ? '全局' : row.workspace} (${row.count})`))),
-						h('select', { className: 'dsa-input', 'aria-label': '记忆状态', value: status, disabled: busy, onChange: e => { setStatus(e.target.value); setOffset(0); } }, ...[['active', '有效记忆'], ['archived', '已归档'], ['all', '全部记忆']].map(([value, title]) => h('option', { key: value, value }, title)))),
+						h('select', { className: 'dsa-input', 'aria-label': '记忆状态', value: status, disabled: busy, onChange: e => { setStatus(e.target.value); setOffset(0); } }, ...[['active', '有效记忆'], ['stale', '已过时'], ['conflict', '矛盾待确认'], ['archived', '已归档'], ['all', '全部记忆']].map(([value, title]) => h('option', { key: value, value }, title)))),
 					h('form', { className: 'dsa-memorySearch', style: { marginTop: 8 }, onSubmit: e => { e.preventDefault(); setOffset(0); setAppliedQuery(query); reload({ query, offset: 0 }); } },
 						h(TextInput, { 'aria-label': '搜索记忆', placeholder: '搜索记忆', value: query, onChange: e => setQuery(e.target.value), style: { minWidth: 0, flex: 1 } }),
 						h('button', { type: 'submit', className: 'dsa-button', disabled: busy }, '搜索')),
 					h('div', { className: 'dsa-actions', style: { marginTop: 10 } },
 						button('新增记忆', () => open(null)),
+						h('label', null, '从文件新增', h('input', { type: 'file', accept: 'application/json,text/plain,text/markdown', disabled: busy, onChange: async e => {
+							const file = e.target.files?.[0]; e.target.value = ''; if (!file) return;
+							try {
+								if (file.size > 50000) throw new Error('文件不能超过 50 KB，请分批导入');
+								const content = await file.text();
+								if (/\.json$/i.test(file.name)) {
+									const parsed = JSON.parse(content); const rows = Array.isArray(parsed) ? parsed : parsed.memories;
+									if (!Array.isArray(rows)) throw new Error('JSON 文件缺少 memories 数组');
+									if (globalThis.confirm(`将 ${rows.length} 条记忆导入${workspace || '全局'}作用域，确认？`)) await reload({ action: 'import', memories: rows });
+								} else { if (content.length > 8000) throw new Error('文本超过 8000 字，请拆分'); open(null); setDraft(content); }
+							} catch (error) { setError(error.message); }
+						} })),
+						h('label', null, h('input', { type: 'checkbox', checked: exportPicker, onChange: e => setExportPicker(e.target.checked) }), '导出时选择保存位置'),
 						button('导出记忆', async () => {
 							setBusy(true); setError('');
 							try {
 								const result = await memoryCall({ action: 'export' });
+								if (exportPicker) { const picked = await call('/memory/export-picker', { path: result.path }, 120000); if (!picked.ok) throw new Error(picked.error || '无法打开保存窗口'); setNotice('请在系统文件窗口选择文件名和保存位置'); return; }
 								const exported = await call('/export', { path: result.path }, 120000);
 								if (!exported.ok) throw new Error(exported.error || '导出失败');
 								setNotice(`已导出 ${result.count} 条记忆到 Download/${exported.name}`);
@@ -3290,12 +3352,14 @@ html[data-ds-dark-theme] .dsa-root{--dsa-ball-fill:transparent}
 						e.preventDefault();
 						const targetScope = scopeMode === 'global' ? '*' : scopePath.trim();
 						if (!targetScope) { setError('请填写工作区绝对路径'); return; }
-						if (await reload({ action: 'save', id: editing.id, memory: { content: draft, level, project, workspace: targetScope }, offset: 0 })) {
+						if (await reload({ action: 'save', id: editing.id, memory: { content: draft, level, project, workspace: targetScope, fact_key: factKey, expires_at: expiry ? Date.parse(expiry + 'T23:59:59') : null }, offset: 0 })) {
 							setEditing(null); setOffset(0); setNotice('记忆已保存');
 							if (workspace && workspace !== targetScope) setWorkspace(targetScope);
 						}
 					}, className: 'dsa-memoryEditor' },
 						h('h3', null, editing.id ? '编辑记忆' : '新增记忆'),
+						h('label', null, '事实标识（可选）', h(TextInput, { value: factKey, onChange: e => setFactKey(e.target.value), maxLength: 200 })),
+						h('label', null, '有效至（留空永久）', h('input', { type: 'date', className: 'dsa-input', value: expiry, onChange: e => setExpiry(e.target.value) })),
 						h('select', { className: 'dsa-input', 'aria-label': '记忆分类', value: level, onChange: e => setLevel(e.target.value) }, ...Object.entries(labels).map(([value, title]) => h('option', { key: value, value }, title))),
 						h(TextInput, { 'aria-label': '所属项目', value: project, onChange: e => setProject(e.target.value) }),
 						h('label', null, '作用域', h('select', { className: 'dsa-input', 'aria-label': '记忆作用域', value: scopeMode, disabled: busy, onChange: e => setScopeMode(e.target.value) },
@@ -3305,6 +3369,8 @@ html[data-ds-dark-theme] .dsa-root{--dsa-ball-fill:transparent}
 						h('textarea', { className: 'dsa-input', 'aria-label': '记忆内容', rows: 5, maxLength: 8000, value: draft, onChange: e => setDraft(e.target.value), style: { width: '100%', boxSizing: 'border-box', resize: 'vertical' } }),
 						h('div', { style: { display: 'flex', gap: 8 } }, h('button', { type: 'submit', className: 'dsa-button', disabled: busy || !draft.trim() }, '保存'), button('取消', () => setEditing(null)))),
 					...data.memories.map(row => h('article', { key: row.id, className: 'dsa-memoryEntry' },
+						h('p', { className: 'dsa-hint' }, `检索返回 ${row.search_count || 0} 次 · 对话注入 ${row.recall_count || 0} 次 · ${row.last_used_at ? '最近 ' + new Date(row.last_used_at).toLocaleString() : '尚未使用'}`),
+						row.status === 'conflict' ? button('确认采用此条', () => { if (globalThis.confirm('同一事实标识下的其他待确认记忆将标记过时，确认采用此条？')) reload({ action: 'resolve', id: row.id }); }) : row.status === 'active' ? button('标记过时', () => reload({ action: 'save', id: row.id, memory: { status: 'stale' } })) : null,
 						h('details', null, h('summary', null, row.content.length > 90 ? row.content.slice(0, 90) + '…' : row.content), h('p', { className: 'dsa-memoryBody' }, row.content)),
 						h('div', { className: 'dsa-memoryTools' }, h('span', { className: 'dsa-hint' }, `${labels[row.level] || row.level} · ${row.project} · ${row.workspace === '*' ? '全局' : row.workspace} · ${new Date(row.updated_at).toLocaleDateString()}`),
 						h('div', { className: 'dsa-actions' }, button('编辑', () => open(row)), row.status !== 'active' ? button('恢复', () => reload({ action: 'save', id: row.id, memory: { status: 'active' } })) : null, button('删除', () => { if (globalThis.confirm('确定永久删除这条记忆？')) reload({ action: 'delete', id: row.id }); }))))),
@@ -3314,6 +3380,8 @@ html[data-ds-dark-theme] .dsa-root{--dsa-ball-fill:transparent}
 
 		function AndroidSection(props) {
 			const t = (key) => props.t(key);
+			const part = props.part ?? "sandbox";
+			const pageTitle = t(part === "ball" ? "navBall" : part === "version" ? "navVersion" : "title");
 			const [snapshot, setSnapshot] = react.useState(null);
 			const [error, setError] = react.useState(null);
 			const [message, setMessage] = react.useState(null);
@@ -3339,7 +3407,7 @@ html[data-ds-dark-theme] .dsa-root{--dsa-ball-fill:transparent}
 
 			/** One page chrome for every state, so a slow bridge still looks like the shell. */
 			const shell = (body) => h("div", { className: "dsa-root" },
-				h("h2", { className: "dsa-heading" }, t("title")),
+				h("h2", { className: "dsa-heading" }, pageTitle),
 				h("p", { className: "dsa-intro" }, t("subtitle")),
 				body);
 
@@ -3387,7 +3455,6 @@ html[data-ds-dark-theme] .dsa-root{--dsa-ball-fill:transparent}
 			 * The indices are the order of the children below, with the two header lines
 			 * (title, intro) always first.
 			 */
-			const part = props.part ?? "sandbox";
 			const SECTIONS = {
 				// runtime, distros, mounts, settings (with appearance), export, and the
 				// system-level grants: Shizuku (a privileged channel) and the phone
@@ -3396,14 +3463,14 @@ html[data-ds-dark-theme] .dsa-root{--dsa-ball-fill:transparent}
 				sandbox: [0, 1, 3, 4, 7, 10, 6, 8, 9],
 				// the ball and *its own* permission, so a ball that cannot start shows
 				// the grant next to the control that failed
-				ball: [0, 1, 12],
+				ball: [0, 12, 13],
 				// version line, update channel, diagnostics log
 				version: [0, 1, 2, 5, 11]
 			};
 
 			const hotState = (snapshot.hotVersion ?? "") === "" ? t("hotBakedIn") : t("hotImported");
 			const view = h("div", { className: "dsa-root" },
-				h("h2", { key: "head", className: "dsa-heading" }, t("title")),
+				h("h2", { key: "head", className: "dsa-heading" }, pageTitle),
 				h("p", { key: "intro", className: "dsa-intro" }, t("subtitle")),
 				// Which build is this? Without it, an older plugin on a device is
 				// indistinguishable from a feature that was never written.
@@ -3462,7 +3529,7 @@ html[data-ds-dark-theme] .dsa-root{--dsa-ball-fill:transparent}
 
 				h(ShizukuCard, { key: "shizuku", shizuku: snapshot.shizuku, t, act }),
 
-				h(PhoneCard, { key: "phone", t, tick, onChanged: reload }),
+				h(PhoneCard, { key: "phone", t, tick, part: "permissions", onChanged: reload }),
 
 				h(SettingsCard, { key: "settings", settings: snapshot.settings, t, onSaved: reload }),
 
@@ -3477,7 +3544,8 @@ html[data-ds-dark-theme] .dsa-root{--dsa-ball-fill:transparent}
 							}
 						}, t("clear"))),
 					h("pre", { className: "dsa-pre" }, (snapshot.log ?? []).join("\n") || t("logEmpty"))),
-				h(BallCard, { ball: snapshot.ball, t, call, reload }));
+				h(BallCard, { ball: snapshot.ball, t, call, reload, showSize: false }),
+				h(PhoneCard, { key: "ball-appearance", t, tick, part: "appearance", onChanged: reload }));
 			if (part === "all") return view;
 			const children = react.Children.toArray(view.props.children);
 			return react.cloneElement(view, null,
@@ -6860,6 +6928,7 @@ html[data-ds-dark-theme] .dsa-root{--dsa-ball-fill:transparent}
 			ctx.effect(() => installThemePersistence(ctx),
 				"dsh-plugin-android: durable theme mirror");
 			ctx.slots.inject('settings.section', () => ctx.slots.register({ name: 'settings.section', id: 'android-memory', order: 24, label: () => '记忆', locale: NS }, MemorySection));
+			ctx.slots.inject('settings.section', () => ctx.slots.register({ name: 'settings.section', id: 'android-recommended', order: 26.5, label: () => '悬浮窗样式', locale: NS }, RecommendedSection));
 			ctx.effect(() => {
 				const observer = installSessionDeleteMenu();
 				return () => observer.disconnect();

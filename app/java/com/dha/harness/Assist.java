@@ -114,18 +114,6 @@ public final class Assist extends AccessibilityService {
         Assist service = require();
         int displayId = VirtualDisplayController.displayId();
         if (displayId > 0) {
-            if (Build.VERSION.SDK_INT >= 33) {
-                try {
-                    AccessibilityNodeInfo active = service.getRootInActiveWindow(displayId);
-                    if (active != null) {
-                        App.log("a11y active root: display=" + displayId
-                                + " package=" + active.getPackageName());
-                        return active;
-                    }
-                } catch (Throwable error) {
-                    App.log("a11y active root unavailable: display=" + displayId + " " + error);
-                }
-            }
             List<AccessibilityWindowInfo> windows = null;
             if (Build.VERSION.SDK_INT >= 30) {
                 try {

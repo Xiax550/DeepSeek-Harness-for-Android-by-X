@@ -9,6 +9,18 @@ import { sessionRemoval } from '../lib/memory-session-removal.js';
 import { isAutomationSession } from '../lib/memory-session-policy.js';
 
 const DAY = 86400000;
+test('test cleanup works without enabling conversation deletion and respects master switch', async t => {
+  const f = fixture(t); let calls = 0;
+  f.services.cleanTestFiles = async (days, allowed) => { assert.equal(days, 7); assert.ok(allowed()); calls++; return 2; };
+  f.add('keep');
+  f.store.configure({ forgetTestFiles: true });
+  await f.forget.tick(true);
+  assert.equal(calls, 1); assert.equal(f.archived.size, 0); assert.equal(f.sessions.size, 1);
+  assert.equal(f.forget.status().testFiles, 2);
+  f.store.configure({ enabled: false }); await f.forget.tick(true); assert.equal(calls, 1);
+  assert.throws(() => f.store.configure({ testRetentionDays: 0 }));
+  assert.throws(() => f.store.configure({ forgetTestFiles: 'true' }));
+});
 function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), 'dha-forget-'));
   const store = new MemoryStore(join(dir, 'memory.db'));

@@ -1,7 +1,7 @@
 {
-  "app": "1.2.58",
+  "app": "2.0.0-alpha.4",
   "terminal": "3",
-  "sp": 17,
-  "version": "1.2.58-t3-sp17",
-  "hash": "2d00977e4f794f8a"
+  "sp": 1,
+  "version": "2.0.0-alpha.4-t3-sp1",
+  "hash": "0b0cca72d50ed415"
 }

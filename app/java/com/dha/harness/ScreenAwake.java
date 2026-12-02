@@ -92,6 +92,7 @@ final class ScreenAwake {
     /** Drop every task lease when the harness process itself stops or errors. */
     static synchronized void reset() {
         TASKS.clear();
+        VirtualDisplayController.resetTasks();
         release();
     }
 

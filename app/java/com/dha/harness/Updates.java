@@ -55,6 +55,24 @@ final class Updates {
         App.i().prefs.edit().putString(PREF_URL, value).apply();
     }
 
+    /**
+     * https anywhere, http only where the traffic cannot leave the machine: a
+     * loopback address or a private LAN. A manifest and a 400 MB APK are worth
+     * testing against a local server, but plain http on the internet is not a
+     * scheme an update feed should ever use.
+     */
+    static boolean acceptableUrl(String value) {
+        if (value == null) return false;
+        String url = value.trim();
+        if (url.startsWith("https://")) return true;
+        if (!url.startsWith("http://")) return false;
+        String host = android.net.Uri.parse(url).getHost();
+        if (host == null) return false;
+        if ("127.0.0.1".equals(host) || "localhost".equals(host)) return true;
+        if (host.startsWith("10.") || host.startsWith("192.168.")) return true;
+        return host.matches("172\\.(1[6-9]|2[0-9]|3[01])\\..*");
+    }
+
     static JSONObject check(String url) {
         JSONObject answer = new JSONObject();
         HttpURLConnection connection = null;
@@ -66,9 +84,9 @@ final class Updates {
                 answer.put("error", "未配置更新源（本分支不跟随上游，避免装到签名不一致的包）");
                 return answer;
             }
-            if (!target.startsWith("https://")) {
+            if (!acceptableUrl(target)) {
                 answer.put("ok", false);
-                answer.put("error", "只接受 https 地址");
+                answer.put("error", "只接受 https，或局域网/本机的 http 地址");
                 return answer;
             }
             connection = (HttpURLConnection) new URL(target).openConnection();

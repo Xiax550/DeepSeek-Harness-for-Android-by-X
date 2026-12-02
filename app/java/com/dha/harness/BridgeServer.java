@@ -48,6 +48,7 @@ import java.util.Map;
 public final class BridgeServer {
 
     public interface Host {
+        default void onMemoryExportRequested(String content) { }
         void onImportRequested();
 
         void onPickMountFolderRequested();
@@ -100,6 +101,35 @@ public final class BridgeServer {
     private static volatile boolean running;
     private static String token = "";
     private static Host host;
+    private static final java.util.ArrayDeque<JSONObject> remoteAudit = new java.util.ArrayDeque<>();
+    /** Unauthenticated by design; keep attempts scarce so a 6-digit code stays unguessable. */
+    private static final java.util.ArrayDeque<Long> pairAttempts = new java.util.ArrayDeque<>();
+
+    /** Only the last few remote decisions are kept: enough to explain, not a keylog. */
+    private static void audit(String peer, String action, String risk, String outcome) {
+        JSONObject row = new JSONObject();
+        try {
+            row.put("at", System.currentTimeMillis());
+            row.put("peer", peer);
+            row.put("action", action);
+            row.put("risk", risk);
+            row.put("outcome", outcome);
+        } catch (Throwable ignored) {
+            return;
+        }
+        synchronized (remoteAudit) {
+            remoteAudit.addLast(row);
+            while (remoteAudit.size() > 40) remoteAudit.removeFirst();
+        }
+    }
+
+    static JSONArray remoteAuditJson() {
+        JSONArray copy = new JSONArray();
+        synchronized (remoteAudit) {
+            for (JSONObject row : remoteAudit) copy.put(row);
+        }
+        return copy;
+    }
 
     private BridgeServer() {
     }
@@ -212,6 +242,62 @@ public final class BridgeServer {
                 respond(out, 204, "");
                 return;
             }
+            if (path.startsWith("/pair/")) {
+                handlePair(out, method, path, headers, body);
+                return;
+            }
+            if (path.startsWith("/remote/")) {
+                String remoteToken = headers.get("x-dha-remote-token");
+                if (!"POST".equals(method) || headers.containsKey("origin")
+                        || !RemotePairing.accepts(remoteToken)) {
+                    respondJson(out, 403, error("远程连接未授权"));
+                    return;
+                }
+                JSONObject remote = body.isEmpty() ? new JSONObject() : new JSONObject(body);
+                String peer = remote.optString("peerId", "");
+                if ("/remote/withdraw".equals(path)) {
+                    // The caller cancelled; its dialog must not linger on screen.
+                    boolean dismissed = RemoteApprovalUi.withdraw(peer);
+                    audit(peer, "withdraw", "-", dismissed ? "dismissed" : "none");
+                    respondJson(out, 200, ok("已撤回手机确认框"));
+                    return;
+                }
+                if ("/remote/audit".equals(path)) {
+                    JSONObject answer = ok("最近的远程请求");
+                    answer.put("items", remoteAuditJson());
+                    respondJson(out, 200, answer);
+                    return;
+                }
+                if (!"/remote/status".equals(path) && !"/remote/action".equals(path)) {
+                    respondJson(out, 404, error("未知的远程接口"));
+                    return;
+                }
+                String action = "/remote/status".equals(path)
+                        ? "phone.status" : remote.optString("action", "");
+                String risk = RemoteGrant.riskOf(action);
+                if (risk == null) {
+                    audit(peer, action, "-", "unknown");
+                    respondJson(out, 403, error("不支持的远程动作"));
+                    return;
+                }
+                JSONObject params = remote.optJSONObject("params");
+                if (params == null) params = new JSONObject();
+                boolean approved;
+                try {
+                    approved = RemoteApprovalUi.request(peer, action, remoteDetail(action, params));
+                } catch (IllegalArgumentException invalid) {
+                    respondJson(out, 403, error("请求无效"));
+                    return;
+                }
+                if (!approved || !RemotePairing.accepts(remoteToken)) {
+                    audit(peer, action, risk, "denied");
+                    respondJson(out, 403, error("手机未授权、已拒绝、已撤回或凭据已撤销"));
+                    return;
+                }
+                audit(peer, action, risk, "allowed");
+                route(out, "POST", remotePath(action), remoteBody(action, params));
+                return;
+            }
             if (!token.equals(headers.get("x-dsh-token")) && !token.equals(queryToken)) {
                 respondJson(out, 401, error("unauthorized"));
                 return;
@@ -220,6 +306,137 @@ public final class BridgeServer {
         } catch (Throwable error) {
             App.log("bridge: request failed: " + error);
         }
+    }
+
+    private static synchronized boolean pairAllowed() {
+        long now = System.currentTimeMillis();
+        while (!pairAttempts.isEmpty() && now - pairAttempts.peekFirst() > 60000) {
+            pairAttempts.removeFirst();
+        }
+        if (pairAttempts.size() >= 10) return false;
+        pairAttempts.addLast(now);
+        return true;
+    }
+
+    /**
+     * Pairing is the one unauthenticated surface: the one-time code is the
+     * credential. It is loopback-only (the socket binds 127.0.0.1), rejects
+     * browser origins, and is rate-limited.
+     */
+    private static void handlePair(OutputStream out, String method, String path,
+                                   Map<String, String> headers, String body) throws IOException {
+        if (headers.containsKey("origin")) {
+            respondJson(out, 403, error("配对接口不接受浏览器请求"));
+            return;
+        }
+        if ("/pair/status".equals(path)) {
+            if (!"GET".equals(method) && !"POST".equals(method)) {
+                respondJson(out, 405, error("方法不支持"));
+                return;
+            }
+            respondJson(out, 200, RemotePairing.statusJson());
+            return;
+        }
+        if (!"POST".equals(method)) {
+            respondJson(out, 405, error("方法不支持"));
+            return;
+        }
+        if (!pairAllowed()) {
+            respondJson(out, 429, error("配对请求过于频繁，请稍后再试"));
+            return;
+        }
+        JSONObject input;
+        try {
+            input = body.isEmpty() ? new JSONObject() : new JSONObject(body);
+        } catch (Throwable invalid) {
+            respondJson(out, 400, error("配对请求格式无效"));
+            return;
+        }
+        try {
+            if ("/pair/hello".equals(path)) {
+                respondJson(out, 200, RemotePairing.hello(input.optString("code", ""),
+                        input.optString("pcId", ""), input.optString("pcPub", ""),
+                        input.optString("name", "")));
+            } else if ("/pair/confirm".equals(path)) {
+                respondJson(out, 200, RemotePairing.confirm(input.optString("pcId", ""),
+                        input.optString("nonceC", ""), input.optString("proof", "")));
+            } else {
+                respondJson(out, 404, error("未知的配对接口"));
+            }
+        } catch (IllegalArgumentException invalid) {
+            String message = invalid.getMessage();
+            respondJson(out, 403, error(message == null ? "配对失败，请重试" : message));
+        } catch (Throwable failed) {
+            App.log("pair: request failed: " + failed);
+            respondJson(out, 500, error("配对失败，请重试"));
+        }
+    }
+
+    /** Remote actions are a whitelist on top of the local control surface, not a new one. */    private static String remotePath(String action) {
+        switch (action) {
+            case "phone.status": return "/a11y/status";
+            case "phone.tree": return "/a11y/tree";
+            case "phone.screenshot": return "/a11y/screenshot";
+            case "phone.tap": return "/a11y/tap";
+            case "phone.swipe": return "/a11y/swipe";
+            case "phone.key": return "/a11y/key";
+            case "phone.type": return "/a11y/type";
+            case "phone.click": return "/a11y/click";
+            case "phone.launch": return "/a11y/open";
+            default: throw new IllegalArgumentException("不支持的远程动作");
+        }
+    }
+
+    private static String remoteBody(String action, JSONObject params) {
+        JSONObject body = new JSONObject();
+        try {
+            switch (action) {
+                case "phone.tree": body.put("text", params.optBoolean("text", false)); break;
+                case "phone.screenshot": body.put("excludeBall", params.optBoolean("excludeBall", false)); break;
+                case "phone.tap":
+                    body.put("x", params.optDouble("x", -1));
+                    body.put("y", params.optDouble("y", -1));
+                    break;
+                case "phone.swipe":
+                    body.put("x1", params.optDouble("x1", -1));
+                    body.put("y1", params.optDouble("y1", -1));
+                    body.put("x2", params.optDouble("x2", -1));
+                    body.put("y2", params.optDouble("y2", -1));
+                    body.put("ms", params.optLong("ms", 300));
+                    break;
+                case "phone.key": body.put("name", params.optString("name", "")); break;
+                case "phone.type": body.put("text", params.optString("text", "")); break;
+                case "phone.click": body.put("label", params.optString("label", "")); break;
+                case "phone.launch": body.put("app", params.optString("what", "")); break;
+                default: break;
+            }
+        } catch (Throwable ignored) {
+        }
+        return body.toString();
+    }
+
+    /** What the person holding the phone reads before deciding. */
+    private static String remoteDetail(String action, JSONObject params) {
+        switch (action) {
+            case "phone.status": return "读取权限与运行状态，不点击、不输入。";
+            case "phone.tree": return "读取当前界面的控件树。";
+            case "phone.screenshot": return "截取一次屏幕，可能包含屏幕上的隐私内容。";
+            case "phone.tap": return "点击坐标 (" + point(params, "x") + ", " + point(params, "y") + ")。";
+            case "phone.swipe": return "从 (" + point(params, "x1") + ", " + point(params, "y1")
+                    + ") 滑动到 (" + point(params, "x2") + ", " + point(params, "y2") + ")。";
+            case "phone.key": return "按下按键 " + params.optString("name", "?") + "。";
+            case "phone.type": {
+                String text = params.optString("text", "");
+                return "输入文字：" + (text.length() > 60 ? text.substring(0, 60) + "…" : text);
+            }
+            case "phone.click": return "点击屏幕上的文字「" + params.optString("label", "") + "」。";
+            case "phone.launch": return "打开应用「" + params.optString("what", "") + "」，会离开当前界面。";
+            default: return "";
+        }
+    }
+
+    private static String point(JSONObject params, String key) {
+        return String.format(java.util.Locale.ROOT, "%.0f", params.optDouble(key, -1));
     }
 
     private static void route(OutputStream out, String method, String path, String body) throws IOException {
@@ -287,6 +504,26 @@ public final class BridgeServer {
     private static void handle(String path, JSONObject request, OutputStream out, Host host)
             throws Exception {
         switch (path) {
+            case "/ball/portrait": {
+                java.io.File portrait = new java.io.File(App.i().bundledHome(), "opt/dsh/android/ball-web/builtin-portrait.png");
+                respondBytes(out, java.nio.file.Files.readAllBytes(portrait.toPath()), "image/png");
+                return;
+            }
+            case "/recommended/character/preview": {
+                respondBytes(out, CharacterPlugin.preview(), "image/png");
+                return;
+            }
+            case "/recommended/character": {
+                String action = request.optString("action", "status");
+                if ("install".equals(action)) CharacterPlugin.install();
+                else if ("uninstall".equals(action)) CharacterPlugin.uninstall();
+                else if (!"status".equals(action)) throw new IllegalArgumentException("未知插件操作");
+                if (!"status".equals(action)) {
+                    new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> BallService.reload(App.i()));
+                }
+                respondJson(out, 200, CharacterPlugin.status());
+                return;
+            }
             case "/background": {
                 // The user's chosen background image. Served over HTTP rather than handed to
                 // the page as a file:// URL: the page's origin is http://127.0.0.1, so a
@@ -480,6 +717,17 @@ public final class BridgeServer {
                 respondJson(out, 200, Exports.run(request.optString("path", "")));
                 return;
             }
+            case "/memory/export-picker": {
+                if (host == null) throw new IllegalStateException("请在应用内选择保存位置");
+                String exportPath = request.optString("path", "");
+                if (!exportPath.matches("/root/\\.dsh/dha-memory/exports/DHA-memory-[0-9]+\\.json")) throw new IllegalArgumentException("记忆导出路径无效");
+                Proot.Result result = Proot.exec(App.i(), java.util.Collections.emptyList(), "cat '" + exportPath + "'", 30000);
+                if (result.exitCode != 0) throw new IllegalStateException("读取导出文件失败");
+                new JSONObject(result.stdout);
+                host.onMemoryExportRequested(result.stdout);
+                respondJson(out, 200, ok("请选择保存位置，保存结果将由系统提示"));
+                return;
+            }
             case "/export/recent":
                 respondJson(out, 200, Exports.recent());
                 return;
@@ -576,6 +824,11 @@ public final class BridgeServer {
                 boolean wantsVirtualDisplay = request.has("virtualDisplay")
                         ? request.optBoolean("virtualDisplay", false)
                         : VirtualDisplayController.enabled();
+                if (request.has("port") && (request.optInt("port", app.port()) < 1
+                        || request.optInt("port", app.port()) > 65535)) {
+                    respondJson(out, 400, error("端口必须在 1 到 65535 之间"));
+                    return;
+                }
                 // Validate a requested virtual display before writing any other
                 // preference. A failed Shizuku create used to leave the port, API
                 // key and other toggles half-saved even though the request failed.
@@ -657,7 +910,7 @@ public final class BridgeServer {
             // accessibility / Shizuku selection; `/a11y/request` only grants the
             // optional accessibility half.
             case "/a11y/status": {
-                int virtualDisplayId = VirtualDisplayController.ensureIfEnabled(App.i());
+                int virtualDisplayId = VirtualDisplayController.displayId();
                 JSONObject answer = new JSONObject();
                 answer.put("ok", true);
                 answer.put("service", Assist.available());
@@ -690,6 +943,9 @@ public final class BridgeServer {
             case "/a11y/screenshot": {
                 JSONObject answer = new JSONObject();
                 try {
+                    if (!request.optBoolean("excludeBall", false)) {
+                        VirtualDisplayController.ensureIfEnabled(App.i());
+                    }
                     List<Rect> observationMasks = request.optBoolean("excludeBall", false)
                             ? BallService.observationMasks() : null;
                     String base64 = Assist.screenshotBase64(observationMasks);
@@ -891,6 +1147,7 @@ public final class BridgeServer {
                 return;
             }
             case "/a11y/tap": {
+                VirtualDisplayController.ensureIfEnabled(App.i());
                 PhoneInput.Output result = PhoneInput.tap(
                         (float) request.optDouble("x", -1),
                         (float) request.optDouble("y", -1));
@@ -900,6 +1157,7 @@ public final class BridgeServer {
                 return;
             }
             case "/a11y/swipe": {
+                VirtualDisplayController.ensureIfEnabled(App.i());
                 PhoneInput.Output result = PhoneInput.swipe(
                         (float) request.optDouble("x1", -1), (float) request.optDouble("y1", -1),
                         (float) request.optDouble("x2", -1), (float) request.optDouble("y2", -1),
@@ -910,6 +1168,7 @@ public final class BridgeServer {
                 return;
             }
             case "/a11y/key": {
+                VirtualDisplayController.ensureIfEnabled(App.i());
                 PhoneInput.Output result = PhoneInput.key(request.optString("name", ""));
                 JSONObject answer = ok(result.message);
                 answer.put("backend", result.backend);
@@ -917,6 +1176,7 @@ public final class BridgeServer {
                 return;
             }
             case "/a11y/type": {
+                VirtualDisplayController.ensureIfEnabled(App.i());
                 PhoneInput.Output result = PhoneInput.type(request.optString("text", ""));
                 JSONObject answer = ok(result.message);
                 answer.put("backend", result.backend);
@@ -924,6 +1184,7 @@ public final class BridgeServer {
                 return;
             }
             case "/a11y/click": {
+                VirtualDisplayController.ensureIfEnabled(App.i());
                 String label = request.optString("label", "");
                 PhoneInput.Output result = PhoneInput.click(label);
                 JSONObject answer = ok(result.message);
@@ -965,11 +1226,13 @@ public final class BridgeServer {
                 return;
             }
             case "/task/awake/begin":
+                VirtualDisplayController.taskStart(request.optString("sessionId", ""));
                 ScreenAwake.taskStart(request.optString("sessionId", ""),
                         "harness turn " + request.optString("sessionId", ""));
                 respondJson(out, 200, ok("任务屏幕保持已开始"));
                 return;
             case "/task/awake/end":
+                VirtualDisplayController.taskEnd(request.optString("sessionId", ""));
                 ScreenAwake.taskEnd(request.optString("sessionId", ""),
                         "harness turn " + request.optString("sessionId", ""));
                 respondJson(out, 200, ok("任务屏幕保持已结束"));

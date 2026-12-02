@@ -872,6 +872,21 @@ public final class BallService extends Service {
                                         WebResourceError error) {
                 App.log("ball-web load error: " + request.getUrl() + " → " + error.getDescription());
             }
+
+            /**
+             * Without this, a renderer killed for memory takes the whole app
+             * process down (the shell is what hosts the ball). Rebuilding the
+             * overlay windows keeps the ball alive instead of silently vanishing
+             * until the next launch.
+             */
+            @Override
+            public boolean onRenderProcessGone(WebView view,
+                                               android.webkit.RenderProcessGoneDetail detail) {
+                boolean crashed = detail == null || detail.didCrash();
+                App.log("ball-web renderer gone page=" + page + " crashed=" + crashed);
+                handler.postDelayed(BallService.this::recoverWindows, 300);
+                return true;
+            }
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -884,7 +899,23 @@ public final class BallService extends Service {
         if (!file.isFile()) {
             App.log("ball-web: missing " + file);
         }
-        web.loadUrl("file://" + file.getAbsolutePath());
+        if ("composer.html".equals(page)) {
+            // Bind this page to one installed resource version. File URL rewriting
+            // avoids WebView caching intercepted old scripts and tainting textures.
+            new Thread(() -> {
+                try {
+                    CharacterPlugin.migrate();
+                    File plugin = CharacterPlugin.installed();
+                    String html = new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+                    if (plugin == null) html = html.replaceAll("<script src=\"\\./reference/[^\"]+\"></script>", "");
+                    else html = html.replace("./reference/", android.net.Uri.fromFile(new File(plugin, "reference")).toString() + "/");
+                    final String content = html;
+                    handler.post(() -> {
+                        if (live == BallService.this) web.loadDataWithBaseURL("file://" + file.getAbsolutePath(), content, "text/html", "UTF-8", null);
+                    });
+                } catch (Exception error) { App.log("character plugin page: " + error); }
+            }, "dha-character-load").start();
+        } else web.loadUrl("file://" + file.getAbsolutePath());
         return web;
     }
 
@@ -898,6 +929,41 @@ public final class BallService extends Service {
      * collapse must not touch this window at all. It draws the bubble over the
      * ball and nothing else; the ball itself is the bar window's own page.
      */
+    /**
+     * Rebuild both overlay windows after their renderer died.
+     *
+     * <p>Called from the renderer-gone callback through the handler: the dead
+     * WebView cannot be revived and destroying it from inside the callback would
+     * crash the shell instead of saving it.
+     */
+    private void recoverWindows() {
+        try {
+            if (visual != null) {
+                windowManager.removeViewImmediate(visual);
+                visual.destroy();
+            }
+        } catch (Throwable error) {
+            App.log("ball recover visual: " + error);
+        }
+        visual = null;
+        visualParams = null;
+        try {
+            if (bar != null) {
+                windowManager.removeViewImmediate(bar);
+                bar.destroy();
+            }
+        } catch (Throwable error) {
+            App.log("ball recover bar: " + error);
+        }
+        bar = null;
+        barParams = null;
+        barWebView = null;
+        if (!App.i().prefs.getBoolean(PREF_ENABLED, true)) return;
+        showVisual();
+        showBar();
+        App.log("ball recovered after renderer restart");
+    }
+
     private void showVisual() {
         visual = webView("ball.html", new Bridge(), "DshBall", false, this::onVisualReady);
         visual.setFocusable(false);
