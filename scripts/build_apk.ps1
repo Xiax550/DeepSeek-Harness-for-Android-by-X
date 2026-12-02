@@ -174,15 +174,21 @@ New-Item -ItemType Directory -Force -Path $Build, $Out,
 
 Write-Host "== 0/8 icons ==" -ForegroundColor Cyan
 if (-not $SkipIcons) {
+    $iconSvg = Join-Path $Root 'assets\dha-icon-source.svg'
     $officialRes = Join-Path $RefRoot 'official-res'
     $iconSource = Join-Path $Root 'assets\dha-icon-source.png'
-    if (Test-Path $iconSource) {
+    if (Test-Path $iconSvg) {
+        Invoke-Native -Exe $Python -NativeArgs @(
+            (Join-Path $Root 'scripts\render_icon_v2.py'),
+            (Join-Path $App 'res')
+        ) -What 'render_icon_v2.py'
+    } elseif (Test-Path $iconSource) {
         Invoke-Native -Exe $Python -NativeArgs @(
             (Join-Path $Root 'scripts\make_icons.py'), $officialRes,
             (Join-Path $App 'res'), (Join-Path $App 'res')
         ) -What 'make_icons.py'
     } else {
-        throw "missing project icon source: $iconSource"
+        throw "missing project icon source: $iconSvg"
     }
 } else {
     Write-Host '   skipped (-SkipIcons)'

@@ -1,0 +1,29 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="ink" gradientUnits="userSpaceOnUse" x1="300" y1="300" x2="780" y2="740">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.45" stop-color="#E6F8FF"/>
+      <stop offset="0.8" stop-color="#C7ECFF"/>
+      <stop offset="1" stop-color="#8FD4FF"/>
+    </linearGradient>
+    <linearGradient id="sparkInk" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#6FE6FF"/>
+    </linearGradient>
+  </defs>
+
+  <g transform="translate(512 512) scale(0.88) translate(-512 -512)">
+    <path d="M 382 292 H 520
+             C 654 292 726 390 726 512
+             C 726 634 654 732 520 732
+             H 382 Z"
+          fill="none" stroke="url(#ink)" stroke-width="80"
+          stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M 556 402 C 562 446 578 462 622 468 C 578 474 562 490 556 534 C 550 490 534 474 490 468 C 534 462 550 446 556 402 Z"
+          fill="url(#sparkInk)" opacity="0.95"/>
+    <path d="M 790 236 C 799 270 817 288 851 297 C 817 306 799 324 790 358 C 781 324 763 306 729 297 C 763 288 781 270 790 236 Z"
+          fill="url(#sparkInk)"/>
+    <circle cx="848" cy="486" r="8" fill="#8CF0FF" opacity="0.85"/>
+  </g>
+</svg>
+
