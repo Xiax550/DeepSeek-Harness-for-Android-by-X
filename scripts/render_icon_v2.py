@@ -2,9 +2,9 @@
 """Render the DHA 2.0 launcher icon from vector artwork.
 
 Source of truth:
-  assets/dha-icon-source.svg  rounded tile (background + whale)
+  assets/dha-icon-source.svg  rounded tile (gradient + D monogram)
   assets/dha-mark.svg         transparent adaptive foreground
-  assets/dha-notify.svg       white notification silhouette
+  assets/dha-notify.svg       white D silhouette (notification + themed icon)
 
 The SVGs are rasterised with the installed Microsoft Edge in headless mode, so
 no extra Python packages beyond Pillow are required. Outputs match the resource
@@ -15,7 +15,7 @@ layout used by this project (app/res, no Gradle):
   mipmap-night-*/...            same art (no automatic inversion)
   mipmap-anydpi-v26/ic_launcher.xml
   drawable/ic_launcher_background.xml   gradient background for adaptive icons
-  drawable/ic_whale_monochrome.xml      Android 13 themed-icon silhouette
+  drawable-nodpi/ic_dha_monochrome.png Android 13 themed-icon silhouette
   drawable-nodpi/ic_dha_notification.png
   values/icon_background.xml            fallback colour
 
@@ -25,7 +25,6 @@ Usage:
 from __future__ import annotations
 
 import os
-import re
 import shutil
 import subprocess
 import sys
