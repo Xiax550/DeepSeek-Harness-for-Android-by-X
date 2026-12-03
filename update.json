@@ -1,10 +1,10 @@
 {
     "schema":  2,
     "app":  {
-                "version":  "2.0.0-alpha.5",
-                "versionCode":  20005,
-                "url":  "https://github.com/Xiax550/DeepSeek-Harness-for-Android-by-X/releases/download/v2.0.0-alpha.5/DHA-2.0.0-alpha.5-arm64.apk",
-                "page":  "https://github.com/Xiax550/DeepSeek-Harness-for-Android-by-X/releases/tag/v2.0.0-alpha.5"
+                "version":  "2.0.0-alpha.4",
+                "versionCode":  20004,
+                "url":  "https://github.com/Xiax550/DeepSeek-Harness-for-Android-by-X/releases/download/v2.0.0-alpha.4/DHA-2.0.0-alpha.4-arm64.apk",
+                "page":  "https://github.com/Xiax550/DeepSeek-Harness-for-Android-by-X/releases/tag/v2.0.0-alpha.4"
             },
     "terminal":  {
                      "version":  "3",
@@ -14,8 +14,8 @@
                      "manifest":  "https://github.com/Xiax550/DeepSeek-Harness-for-Android-by-X/releases/download/t3/payload.manifest"
                  },
     "hot":  {
-                "version":  "2.0.0-alpha.5-t3-sp1",
-                "url":  "https://github.com/Xiax550/DeepSeek-Harness-for-Android-by-X/releases/download/v2.0.0-alpha.5/DHA-2.0.0-alpha.5-hot.zip",
+                "version":  "2.0.0-alpha.4-t3-sp1",
+                "url":  "https://github.com/Xiax550/DeepSeek-Harness-for-Android-by-X/releases/download/v2.0.0-alpha.4/DHA-2.0.0-alpha.4-hot.zip",
                 "manifest":  "https://raw.githubusercontent.com/Xiax550/DeepSeek-Harness-for-Android-by-X/main/update.json"
             }
 }
