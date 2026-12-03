@@ -240,6 +240,9 @@ $assets += "assets/vosk-model-small-cn.zip:$VoiceModel"
 $skin = Join-Path $App 'assets\dha-skin.css'
 Assert-File $skin 'dha-skin.css'
 $assets += "assets/dha-skin.css:$skin"
+$entry = Join-Path $App 'assets\dha-settings-entry.js'
+Assert-File $entry 'dha-settings-entry.js'
+$assets += "assets/dha-settings-entry.js:$entry"
 foreach ($legalName in @('LICENSE', 'AUTHORS.md', 'NOTICE.md', 'THIRD_PARTY.md', 'DEPENDENCIES.md', 'ARTWORK_RIGHTS.md', 'OPEN_SOURCE_COMPLIANCE.md')) {
     $legalPath = Join-Path $Root $legalName
     Assert-File $legalPath $legalName
