@@ -458,6 +458,29 @@ public final class BallService extends Service {
         ctx.startForegroundService(new Intent(ctx, BallService.class));
     }
 
+    /**
+     * Hide the overlay while a full-screen native screen is in front.
+     *
+     * <p>The ball floats above activities, so on the settings screen it would sit on top
+     * of the buttons. It comes back through {@link #resume(Context)}.
+     */
+    static void suspend(Context ctx) {
+        if (!running) return;
+        ctx.stopService(new Intent(ctx, BallService.class));
+    }
+
+    /** Bring the overlay back after the native screen closes. */
+    static void resume(Context ctx) {
+        if (!App.i().prefs.getBoolean(PREF_ENABLED, true)) return;
+        final Context app = ctx.getApplicationContext();
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+            if (running || !Assist.canOverlay(app)) return;
+            try {
+                app.startForegroundService(new Intent(app, BallService.class));
+            } catch (Throwable ignored) {
+            }
+        }, 260);
+    }
     /** Re-read the appearance settings by restarting the overlay. */
     public static void reload(Context ctx) {
         if (!running) return;

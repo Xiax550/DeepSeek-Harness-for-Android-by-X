@@ -137,7 +137,8 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
 
     private FrameLayout root;
     private WebView web;
-    private Panel panel;
+    /** The panel SettingsActivity is showing right now; null while it is closed. */
+    private static Panel panel;
     private LinearLayout setup;
     private LinearLayout loading;
     private TextView setupText;
@@ -145,7 +146,6 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
     /** true while the bar is in indeterminate mode (unknown total), so we only switch when it changes */
     private boolean setupBarUnknown;
     private TextView banner;
-    private Button menuButton;
 
     private ValueCallback<Uri[]> fileCallback;
     private PermissionRequest pendingWebMicrophone;
@@ -157,7 +157,6 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
     private boolean pendingNativeVoiceStart;
     private boolean pendingMountPicker;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private boolean panelOpen;
     private String loadedUrl;
     private int webBootGeneration;
     private int webBootRetries;
@@ -182,6 +181,9 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        if (BuildInfo.APP_VERSION.contains("alpha")) {
+            android.webkit.WebView.setWebContentsDebuggingEnabled(true);
+        }
         super.onCreate(savedInstanceState);
         live = this;
         pendingPrompt = getIntent() == null ? null : getIntent().getStringExtra(EXTRA_PROMPT);
@@ -196,7 +198,6 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
 
         createWebView();
         createBannerAndMenu();
-        createPanel();
         createLoadingOverlay();
         createSetupOverlay();
         applyWindowTheme(preferredDark());
@@ -376,6 +377,7 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
         settings.setAllowContentAccess(true);
         settings.setUserAgentString(settings.getUserAgentString() + " DshAndroid/1.0");
         web.addJavascriptInterface(new NativeVoiceBridge(), "DshNativeVoice");
+        web.addJavascriptInterface(new NativeBridge(), "DHANative");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -556,51 +558,51 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
         });
     }
 
-    private void createBannerAndMenu() {        banner = new TextView(this);
+    private void createBannerAndMenu() {
+        banner = new TextView(this);
         banner.setTextSize(13);
         banner.setTextColor(getResources().getColor(R.color.console_text));
         banner.setPadding(dp(14), dp(10), dp(14), dp(10));
         banner.setBackgroundColor(getResources().getColor(R.color.console_card));
         banner.setVisibility(View.GONE);
+        banner.setOnClickListener(v -> openSettings());
         FrameLayout.LayoutParams bannerParams = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         bannerParams.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
         bannerParams.bottomMargin = dp(28);
         root.addView(banner, bannerParams);
-
-        menuButton = new Button(this);
-        menuButton.setText("≡");
-        menuButton.setTextSize(18);
-        menuButton.setAllCaps(false);
-        menuButton.setTypeface(Typeface.DEFAULT_BOLD);
-        menuButton.setGravity(Gravity.CENTER);
-        menuButton.setPadding(0, 0, 0, 0);
-        menuButton.setStateListAnimator(null);
-        menuButton.setAlpha(0.78f);
-        GradientDrawable menuShape = new GradientDrawable();
-        menuShape.setShape(GradientDrawable.RECTANGLE);
-        menuShape.setCornerRadii(new float[] {dp(16), dp(16), 0, 0, 0, 0, dp(16), dp(16)});
-        menuShape.setColor(0xE6FFFFFF);
-        menuShape.setStroke(dp(1), getResources().getColor(R.color.console_hairline));
-        menuButton.setBackground(menuShape);
-        menuButton.setElevation(dp(6));
-        menuButton.setTextColor(getResources().getColor(R.color.console_accent));
-        menuButton.setOnClickListener(v -> setPanelOpen(!panelOpen));
-        // A right-edge handle instead of a floating square: the harness page owns its own
-        // header and tab row, and a top-right button sat on top of the settings tabs.
-        FrameLayout.LayoutParams menuParams = new FrameLayout.LayoutParams(dp(30), dp(56));
-        menuParams.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
-        menuParams.rightMargin = 0;
-        root.addView(menuButton, menuParams);
     }
 
-    private void createPanel() {
-        panel = new Panel(this, this);
-        panel.view.setTranslationX(10000f);
-        panel.view.setVisibility(View.GONE);
-        root.addView(panel.view, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        panel.refresh();
+    private void openSettings() {
+        if (loading != null) loading.setVisibility(View.GONE);
+        try {
+            startActivity(new Intent(this, SettingsActivity.class));
+        } catch (Throwable error) {
+            App.log("openSettings failed: " + error);
+            Toast.makeText(this, "打不开设置：" + error.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    static MainActivity current() {
+        return live;
+    }
+
+    static void attachPanel(Panel view) {
+        panel = view;
+    }
+
+    static void detachPanel(Panel view) {
+        if (panel == view) panel = null;
+    }
+
+    private void refreshPanel() {
+        if (panel != null) {
+            try {
+                panel.refresh();
+            } catch (Throwable error) {
+                App.log("panel refresh failed: " + error);
+            }
+        }
     }
 
     /**
@@ -674,7 +676,6 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
     private void syncLoading(ServerBus.State state) {
         if (loading == null) return;
         boolean waiting = !pageReady
-                && !panelOpen
                 && setup == null
                 && state != ServerBus.State.ERROR
                 && !Recovery.active();
@@ -738,7 +739,7 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
         console.setOnClickListener(v -> {
             if (setup != null) setup.setVisibility(View.GONE);
             if (loading != null) loading.setVisibility(View.GONE);
-            setPanelOpen(true);
+            openSettings();
         });
         setupActions.addView(retry);
         setupActions.addView(console);
@@ -871,9 +872,7 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
         // is what the user is staring at. Running it first (as it was) meant the
         // state that loads the page showed the cover and nothing ever hid it.
         syncLoading(ServerBus.state());
-        if (panel != null && panelOpen) {
-            panel.refresh();
-        }
+        refreshPanel();
     }
 
     /**
@@ -1026,11 +1025,16 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
     }
 
     /** The flat tier: an opaque theme-coloured window and bars. */
+    /** The icon rail tint, so the solid status bar does not cut it off with a lighter strip. */
+    private int railColor(boolean dark) {
+        return dark ? 0xFF0C1020 : 0xFFF3F4FF;
+    }
+
     private void applySolidChrome(boolean dark) {
         int color = windowColor(dark);
         Window window = getWindow();
         window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(color));
-        window.setStatusBarColor(color);
+        window.setStatusBarColor(railColor(dark));
         window.setNavigationBarColor(color);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) window.setBackgroundBlurRadius(0);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -1685,6 +1689,7 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
         web.evaluateJavascript(PageTools.script(), value -> App.log("page-tools: " + value));
         web.evaluateJavascript(BLUR_OFF_SCRIPT, value -> App.log("no-blur: " + value));
         web.evaluateJavascript(skinScript(), value -> App.log("dha-skin: " + value));
+        web.evaluateJavascript(settingsEntryScript(), value -> App.log("settings-entry: " + value));
     }
 
     /**
@@ -1699,6 +1704,7 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
      */
     private static final String SKIN_ASSET = "dha-skin.css";
     private String skinCss;
+    private String settingsEntryJs;
 
     private String skinCss() {
         if (skinCss != null) return skinCss;
@@ -1939,24 +1945,12 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
     }
 
     /**
-     * The native console exists for the states the harness cannot render itself:
-     * no server yet, or a server that failed to start. Once the harness is up it
-     * owns everything (its settings page drives the sandbox through the bridge),
-     * and the floating button must get out of the way — it sits exactly where the
-     * sidebar's own collapse control lands, so leaving it there makes the drawer
-     * impossible to close with one tap.
+     * The native settings screen is for the states the harness cannot render itself:
+     * no server yet, or a server that failed to start. Once the harness is up the page
+     * owns the screen; settings stay reachable from the page's own 设置 tab.
      */
     private void syncConsoleVisibility(ServerBus.State state) {
-        // Recovery reports RUNNING too — the sandbox really is serving — but the
-        // console button is the only way to the token, so it has to stay.
         boolean running = state == ServerBus.State.RUNNING && !Recovery.active();
-        if (menuButton == null) return;
-        // 运行中也要能打开控制台：配对、令牌、设置都只在这里。以前运行时把按钮藏起来，
-        // 网页一加载完就再也找不到入口，只能等出错才自动弹出。
-        if (menuButton.getVisibility() != View.VISIBLE) {
-            menuButton.setVisibility(View.VISIBLE);
-        }
-        if (!panelOpen) menuButton.setAlpha(running ? 0.5f : 0.72f);
         if (setup != null && setup.getVisibility() == View.VISIBLE && running) {
             setup.setVisibility(View.GONE);
         }
@@ -1964,19 +1958,15 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
 
     /**
      * A running harness owns the screen; a stopped or failed one has nothing to
-     * show, so the native console becomes the screen. Opening it automatically is
+     * show, so the native settings screen is brought up on its own once. That is
      * the difference between "the app is broken" and "the app is telling you what
-     * went wrong and offering the fix" — the button alone is too easy to miss,
-     * especially since it is hidden while the harness is up.
+     * went wrong and offering the fix".
      */
     private void maybeExposeConsole(ServerBus.State state) {
         if (Recovery.active()) {
-            // Once per recovery session: the panel holds the token and the
-            // connection commands, and the user who just lost the harness has no
-            // way to know they are there.
-            if (!recoveryPanelShown && !panelOpen && Payload.isReady()) {
+            if (!recoveryPanelShown && panel == null && Payload.isReady()) {
                 recoveryPanelShown = true;
-                setPanelOpen(true);
+                openSettings();
             }
             return;
         }
@@ -1984,28 +1974,12 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
         boolean stopped = state == ServerBus.State.ERROR || state == ServerBus.State.IDLE;
         boolean changed = lastState != state;
         lastState = state;
-        if (!stopped || !changed || panelOpen || !startRequested) return;
+        if (!stopped || !changed || panel != null || !startRequested) return;
         if (!Payload.isReady()) return;                 // first-run installer owns the screen
-        setPanelOpen(true);
+        openSettings();
     }
 
-    private void setPanelOpen(boolean open) {
-        panelOpen = open;
-        if (open) {
-            panel.refresh();
-            if (loading != null) loading.setVisibility(View.GONE);
-            panel.view.setVisibility(View.VISIBLE);
-            // The first-run overlay is added after the panel, so without this the
-            // panel opens underneath it and the menu button looks dead.
-            panel.view.bringToFront();
-            panel.view.setTranslationX(root.getWidth());
-            panel.view.animate().translationX(0f).setDuration(180).start();
-        } else {
-            panel.view.animate().translationX(root.getWidth()).setDuration(160)
-                    .withEndAction(() -> panel.view.setVisibility(View.GONE)).start();
-        }
-        menuButton.animate().alpha(open ? 1f : 0.72f).setDuration(160).start();
-    }
+
 
     // -------------------------------------------------------------- panel host
 
@@ -2013,13 +1987,13 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
     public void startServer() {
         DshService.ensure(this);
         ServerBus.start(this, Distros.active(this), App.i().prefs.getString("apiKey", ""));
-        panel.refresh();
+        refreshPanel();
     }
 
     @Override
     public void stopServer() {
         DshService.stopServer(this);
-        panel.refresh();
+        refreshPanel();
     }
 
     @Override
@@ -2029,7 +2003,7 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
         handler.postDelayed(() -> {
             DshService.ensure(this);
             ServerBus.start(this, Distros.active(this), App.i().prefs.getString("apiKey", ""));
-            panel.refresh();
+            refreshPanel();
         }, 800);
     }
 
@@ -2043,7 +2017,7 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
         consoleRequested = false;
         loadedUrl = null;
         restartServer();
-        panel.refresh();
+        refreshPanel();
     }
 
     @Override
@@ -2052,7 +2026,7 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
         consoleRequested = false;
         loadedUrl = null;
         restartServer();
-        panel.refresh();
+        refreshPanel();
     }
 
     @Override
@@ -2061,14 +2035,13 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
         // The password lives in the guest's own shadow entry, so a new token only
         // becomes real once the guest is restarted with it in the environment.
         if (Recovery.active()) restartServer();
-        panel.refresh();
+        refreshPanel();
     }
 
     @Override
     public void openRecoveryConsole() {
         if (!Recovery.active()) return;
         consoleRequested = true;
-        setPanelOpen(false);
         render();
     }
 
@@ -2087,7 +2060,7 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
             public void onProgress(String message) {
                 App.log("update install: " + message);
                 runOnUiThread(() -> {
-                    if (panel != null) panel.refresh();
+                    if (panel != null) refreshPanel();
                 });
             }
 
@@ -2132,7 +2105,7 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
                     result.optBoolean("ok") ? "热包已应用" : "热包更新失败");
             runOnUiThread(() -> {
                 Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
-                if (panel != null) panel.refresh();
+                if (panel != null) refreshPanel();
             });
         }, "dha-hot-update").start();
     }
@@ -2164,18 +2137,17 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
         if (id.equals(App.i().activeDistroId())) {
             App.i().setActiveDistroId(App.BUNDLED_ID);
         }
-        panel.refresh();
+        refreshPanel();
     }
 
     @Override
     public void onSaveSettings() {
-        panel.refresh();
+        refreshPanel();
         Toast.makeText(this, "已保存", Toast.LENGTH_SHORT).show();
     }
 
     @Override
     public void onClose() {
-        setPanelOpen(false);
     }
 
     @Override
@@ -2424,11 +2396,11 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
         } else {
             Toast.makeText(this, "已挂载到 " + mount.guest + "，服务启动后生效", Toast.LENGTH_LONG).show();
         }
-        if (panelOpen) panel.refresh();
+        refreshPanel();
     }
 
     private void importArchive(final Uri uri) {
-        panel.setProgress("正在复制归档…");
+        setPanelProgress("正在复制归档…");
         new Thread(() -> {
             File staged = new File(App.i().tmpDir, "import-" + System.currentTimeMillis() + ".tar");
             try (InputStream in = getContentResolver().openInputStream(uri);
@@ -2441,25 +2413,25 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
                     out.write(buffer, 0, got);
                     total += got;
                     final long done = total;
-                    handler.post(() -> panel.setProgress("已复制 " + (done / (1024 * 1024)) + " MB"));
+                    handler.post(() -> setPanelProgress("已复制 " + (done / (1024 * 1024)) + " MB"));
                 }
             } catch (final Exception e) {
-                handler.post(() -> panel.setProgress("导入失败：" + e.getMessage()));
+                handler.post(() -> setPanelProgress("导入失败：" + e.getMessage()));
                 return;
             }
 
             String name = queryName(uri);
-            handler.post(() -> panel.setProgress("正在用沙箱内的 tar 解包 " + name + " …（大镜像需要一两分钟）"));
+            handler.post(() -> setPanelProgress("正在用沙箱内的 tar 解包 " + name + " …（大镜像需要一两分钟）"));
             try {
                 String id = Distros.importRootfs(this, staged, name);
                 handler.post(() -> {
-                    panel.setProgress("已导入 " + id);
+                    setPanelProgress("已导入 " + id);
                     panel.setEditing(id);
                     Toast.makeText(this, "导入完成：" + id, Toast.LENGTH_LONG).show();
                 });
             } catch (final Exception e) {
                 App.log("import failed: " + e);
-                handler.post(() -> panel.setProgress("导入失败：" + e.getMessage()));
+                handler.post(() -> setPanelProgress("导入失败：" + e.getMessage()));
             } finally {
                 //noinspection ResultOfMethodCallIgnored
                 staged.delete();
@@ -2485,10 +2457,6 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
 
     @Override
     public void onBackPressed() {
-        if (panelOpen) {
-            setPanelOpen(false);
-            return;
-        }
         web.evaluateJavascript(
                 "(function(){try{return window.__dshmBack?window.__dshmBack():false}catch(e){return false}})()",
                 value -> {
@@ -2509,7 +2477,58 @@ public final class MainActivity extends Activity implements ServerBus.Listener, 
             runOnUiThread(MainActivity.this::cancelNativeMainVoice);
         }
     }
+    /** The one native entry the harness page needs: open the app's settings screen. */
+    private final class NativeBridge {
+        @JavascriptInterface
+        public void openSettings() {
+            runOnUiThread(MainActivity.this::openSettings);
+        }
 
+        @JavascriptInterface
+        public String version() {
+            return BuildInfo.APP_VERSION;
+        }
+    }
+
+    private static void setPanelProgress(String text) {
+        if (panel != null) panel.setProgress(text);
+    }
+
+    /**
+     * Adds a "DHA 应用设置" card at the top of the harness 设置 page.
+     *
+     * <p>This is how the app's own settings stay reachable once the page is up: the old
+     * floating ≡ button is gone, so the page itself carries the entry. The card is
+     * re-inserted on DOM changes because the settings panel is created lazily.
+     */
+    /**
+     * Injects the page-side entries for the native settings screen.
+     *
+     * <p>The script lives in an asset so it can be edited without Java string escaping. It
+     * puts a button at the bottom of the icon rail and a card inside the harness settings page,
+     * both of which call {@code DHANative.openSettings()}.
+     */
+    /** Reads one bundled asset as UTF-8 text. */
+    private String readAsset(String name) throws java.io.IOException {
+        try (InputStream in = getAssets().open(name)) {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = in.read(buffer)) > 0) bytes.write(buffer, 0, read);
+            return bytes.toString("UTF-8");
+        }
+    }
+
+    private String settingsEntryScript() {
+        if (settingsEntryJs != null) return settingsEntryJs;
+        try {
+            settingsEntryJs = readAsset("dha-settings-entry.js");
+        } catch (Throwable error) {
+            App.log("settings-entry asset missing: " + error);
+            settingsEntryJs = "''";
+        }
+        return settingsEntryJs;
+    }
     private void toggleNativeMainVoice() {
         if (nativeMainVoiceListening) {
             cancelNativeMainVoice();

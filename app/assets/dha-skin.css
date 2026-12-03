@@ -32,9 +32,9 @@ html[data-theme] {
 html,
 body {
   background:
-    radial-gradient(120% 65% at 0% 0%, rgba(81, 69, 232, 0.12), transparent 58%),
-    radial-gradient(110% 60% at 100% 0%, rgba(21, 190, 210, 0.12), transparent 52%),
-    var(--dsw-alias-bg-base) !important;
+    radial-gradient(120% 65% at 0% 0%, rgba(81, 69, 232, 0.20), transparent 62%),
+    radial-gradient(110% 60% at 100% 0%, rgba(21, 190, 210, 0.16), transparent 56%),
+    #f3f4ff !important;
   background-attachment: fixed;
 }
 
@@ -45,14 +45,16 @@ body {
 /* ------------------------------------------------------------ icon rail */
 
 hHd-Xa_root,
-[class*="_sidebarCol"] > * > [class*="_root"][class*="_collapsed"] {
-  background: linear-gradient(180deg, #eef0ff 0%, #e7ebfa 100%) !important;
+[class*="_sidebarCol"] > * > [class*="_root"] {
+  background: transparent !important;
+  background-image: none !important;
 }
 
-bhn1Oq_rail,
 [class*="_rail"] {
-  background: linear-gradient(180deg, #f3f4ff 0%, #eaedfb 100%) !important;
-  border-right: 0.5px solid rgba(20, 32, 60, 0.07) !important;
+  background: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  border-right: 0 !important;
 }
 
 [class*="_rail"] button,
@@ -98,7 +100,6 @@ bhn1Oq_rail,
 [class*="_header"] {
   background: rgba(255, 255, 255, 0.82) !important;
   backdrop-filter: blur(16px) !important;
-  border-bottom: 0.5px solid rgba(20, 32, 60, 0.08) !important;
 }
 
 [class*="_title"] {
@@ -226,9 +227,9 @@ Sixlwa_userRow [class*="_bubble"],
   html,
   body {
     background:
-      radial-gradient(120% 65% at 0% 0%, rgba(125, 116, 255, 0.22), transparent 58%),
-      radial-gradient(110% 60% at 100% 0%, rgba(21, 190, 210, 0.14), transparent 52%),
-      var(--dsw-alias-bg-base) !important;
+      radial-gradient(120% 65% at 0% 0%, rgba(125, 116, 255, 0.28), transparent 62%),
+      radial-gradient(110% 60% at 100% 0%, rgba(21, 190, 210, 0.18), transparent 56%),
+      #f3f4ff !important;
     background-attachment: fixed;
   }
 
@@ -271,9 +272,20 @@ Sixlwa_userRow [class*="_bubble"],
 
 [class*="uV2eYG_hero"],
 [class*="_hero"] {
-  background: linear-gradient(180deg, #eef1ff 0%, #f9faff 60%, #ffffff 100%) !important;
-  border: 0.5px solid rgba(81, 69, 232, 0.16) !important;
-  box-shadow: 0 22px 48px rgba(24, 34, 74, 0.10) !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+
+[class*="_hero"] [class*="_headline"],
+[class*="_hero"] [class*="_header"],
+[class*="_hero"] [class*="_toolbar"],
+[class*="_hero"] [class*="_card"] > [class*="_head"],
+[class*="_hero"] [class*="_row"] {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
 }
 
 [class*="pXSMma_headline"],
@@ -292,7 +304,7 @@ Sixlwa_userRow [class*="_bubble"],
 /* ------------------------------------------------------------- settings */
 
 [class*="VOzbGW_panel"] {
-  background: linear-gradient(180deg, #fbfbff 0%, #ffffff 42%) !important;
+  background: linear-gradient(180deg, var(--dsw-alias-bg-layer-1, #fbfbff) 0%, var(--dsw-alias-bg-base, #ffffff) 42%) !important;
   border-radius: 24px 24px 0 0 !important;
   box-shadow: 0 -18px 44px rgba(24, 34, 74, 0.14) !important;
 }
@@ -308,13 +320,12 @@ Sixlwa_userRow [class*="_bubble"],
 }
 
 [class*="VOzbGW_active"] {
-  background: #efeefe !important;
-  color: #5145e8 !important;
+  background: rgba(81, 69, 232, 0.12) !important;
+  color: var(--dsw-alias-brand-primary, #5145e8) !important;
 }
 
 [class*="VOzbGW_header"] {
-  border-bottom: 0.5px solid rgba(20, 32, 60, 0.08) !important;
-  background: rgba(255, 255, 255, 0.72) !important;
+  background: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, 0.72)) !important;
 }
 
 [class*="VOzbGW_options"] {
@@ -323,30 +334,31 @@ Sixlwa_userRow [class*="_bubble"],
 
 [class*="VOzbGW_options"] [class*="_row"],
 [class*="VOzbGW_options"] [class*="nhfO0a_setting"] {
-  padding-top: 14px !important;
-  padding-bottom: 14px !important;
-  border-bottom: 0.5px solid rgba(20, 32, 60, 0.06) !important;
+  padding-top: 16px !important;
+  padding-bottom: 16px !important;
+  border-bottom: 0 !important;
+  box-shadow: none !important;
 }
 
 [class*="VOzbGW_options"] [class*="_selector"],
 [class*="bVCLcG_stepper"] {
-  background: #f3f4fd !important;
+  background: var(--dsw-alias-bg-layer-2, #f3f4fd) !important;
   border-radius: 12px !important;
-  border: 0.5px solid rgba(20, 32, 60, 0.08) !important;
+  border: 0.5px solid var(--dsw-alias-border-l2, rgba(20, 32, 60, 0.08)) !important;
   padding: 8px 12px !important;
-  color: #23284f !important;
+  color: var(--dsw-alias-label-primary, #23284f) !important;
   font-weight: 600 !important;
 }
 
 [class*="bVCLcG_value"] {
-  color: #5145e8 !important;
+  color: var(--dsw-alias-brand-primary, #5145e8) !important;
   font-weight: 700 !important;
 }
 
 [class*="_8HJdBW_themeCube"] {
   border-radius: 16px !important;
   border: 0.5px solid rgba(20, 32, 60, 0.10) !important;
-  background: linear-gradient(180deg, #ffffff 0%, #f4f5fd 100%) !important;
+  background: linear-gradient(180deg, var(--dsw-alias-bg-layer-1, #ffffff) 0%, var(--dsw-alias-bg-layer-2, #f4f5fd) 100%) !important;
   box-shadow: 0 8px 18px rgba(24, 34, 74, 0.06) !important;
 }
 
@@ -380,8 +392,8 @@ Sixlwa_userRow [class*="_bubble"],
 /* settings: header actions */
 
 [class*="VOzbGW_header"] [class*="me01iq_action"] {
-  background: #efeefe !important;
-  color: #5145e8 !important;
+  background: rgba(81, 69, 232, 0.12) !important;
+  color: var(--dsw-alias-brand-primary, #5145e8) !important;
   border-color: transparent !important;
   border-radius: 12px !important;
   font-weight: 600 !important;
@@ -389,14 +401,14 @@ Sixlwa_userRow [class*="_bubble"],
 }
 
 [class*="VOzbGW_close"] {
-  background: #f3f4fd !important;
+  background: var(--dsw-alias-bg-layer-2, #f3f4fd) !important;
   border-radius: 12px !important;
-  color: #4a5170 !important;
+  color: var(--dsw-alias-label-secondary, #4a5170) !important;
   min-width: 34px !important;
   min-height: 34px !important;
 }
 
-[class*="VOzbGW_nav"]:not([class*="navCell"]) { box-shadow: 0 1px 0 rgba(20, 32, 60, 0.06) !important; }
+[class*="VOzbGW_nav"]:not([class*="navCell"]) { box-shadow: none !important; }
 /* --------------------------------------------------- rail mark (v4) */
 
 /* The upstream brand mark paints its own white tile. On the tinted rail that
@@ -417,6 +429,330 @@ Sixlwa_userRow [class*="_bubble"],
   box-shadow: none !important;
 }
 
-[class*="_collapsed"] [class*="_newSession"]:hover {
+[class*="_collapsed"] button[class*="_newSession"]:hover {
   background: rgba(81, 69, 232, 0.10) !important;
+}
+/* ------------------------------------------- DHA native settings entry */
+
+.dha-app-settings {
+  display: flex !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  margin: 0 0 14px 0 !important;
+  padding: 14px 16px !important;
+  border: 0.5px solid var(--dsw-alias-border-l2, rgba(20, 32, 60, 0.10)) !important;
+  border-radius: 16px !important;
+  background: var(--dsw-alias-bg-layer-1, #ffffff) !important;
+  box-shadow: 0 10px 24px rgba(31, 41, 92, 0.06) !important;
+  font: inherit !important;
+  text-align: left !important;
+  cursor: pointer !important;
+  transition: transform 0.16s ease, box-shadow 0.16s ease !important;
+}
+
+.dha-app-settings:active {
+  transform: scale(0.985) !important;
+  box-shadow: 0 4px 12px rgba(31, 41, 92, 0.10) !important;
+}
+
+.dha-app-settings-text {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 3px !important;
+  min-width: 0 !important;
+}
+
+.dha-app-settings-title {
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  line-height: 1.3 !important;
+  color: var(--dsw-alias-label-primary, #141a33) !important;
+}
+
+.dha-app-settings-sub {
+  font-size: 11.5px !important;
+  line-height: 1.35 !important;
+  color: var(--dsw-alias-label-tertiary, #6a7392) !important;
+}
+
+.dha-app-settings-arrow {
+  flex: 0 0 auto !important;
+  font-size: 20px !important;
+  line-height: 1 !important;
+  color: var(--dsw-alias-label-tertiary, #8a92ad) !important;
+}
+
+/* --------------------------------------- shared form + surface polish */
+
+input[type="text"],
+input[type="password"],
+input[type="search"],
+input[type="url"],
+input[type="number"],
+textarea {
+  border-radius: 12px !important;
+  border: 0.5px solid var(--dsw-alias-border-l2, rgba(20, 32, 60, 0.12)) !important;
+  background: var(--dsw-alias-bg-layer-2, #f7f8fe) !important;
+  color: var(--dsw-alias-label-primary, #141a33) !important;
+  padding: 9px 12px !important;
+  font-size: 13px !important;
+  outline: none !important;
+  transition: border-color 0.16s ease, background 0.16s ease !important;
+}
+
+input:focus,
+textarea:focus {
+  border-color: var(--dsw-alias-brand-primary, #5145e8) !important;
+  background: var(--dsw-alias-bg-layer-1, #ffffff) !important;
+}
+
+::selection {
+  background: rgba(81, 69, 232, 0.18) !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  .dha-app-settings {
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.34) !important;
+  }
+}
+/* ------------------------------------------- DHA entry in the icon rail */
+
+.dha-rail-settings {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 40px !important;
+  height: 40px !important;
+  margin: 8px auto 10px auto !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 12px !important;
+  background: rgba(81, 69, 232, 0.10) !important;
+  color: #5145e8 !important;
+  box-shadow: none !important;
+  cursor: pointer !important;
+  flex: 0 0 auto !important;
+  transition: background 0.16s ease, transform 0.16s ease !important;
+}
+
+.dha-rail-settings:active {
+  transform: scale(0.94) !important;
+  background: rgba(81, 69, 232, 0.18) !important;
+}
+
+.dha-rail-settings svg {
+  width: 20px !important;
+  height: 20px !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  .dha-rail-settings {
+    background: rgba(125, 116, 255, 0.18) !important;
+    color: #a9a2ff !important;
+  }
+}
+
+/* the hero card itself is a frame we do not want: the page is the surface */
+[class*="uV2eYG_card"],
+[class*="_hero"] [class*="_card"] {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+/* ---------------------------------------- one continuous rail surface */
+
+[class*="_sidebarCol"] {
+  background: #f3f4ff !important; background-image: none !important;
+}
+
+[class*="_sidebarCol"] > * > [class*="_root"] {
+  background: transparent !important;
+}
+
+[class*="_sidebarCol"] [class*="_newSession"],
+[class*="_sidebarCol"] [class*="_panelRow"],
+[class*="_sidebarCol"] [class*="_regionArea"] button,
+[class*="_sidebarCol"] [class*="_footArea"] button {
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+
+[class*="_sidebarCol"] button[class*="_newSession"]:hover,
+[class*="_sidebarCol"] [class*="_panelRow"]:hover,
+[class*="_sidebarCol"] [class*="_regionArea"] button:hover {
+  background-color: rgba(81, 69, 232, 0.09) !important;
+}
+
+/* the rail item for the page that is open now */
+.dha-rail-active,
+[class*="_sidebarCol"] [aria-current="page"],
+[class*="_sidebarCol"] [aria-current="true"],
+[class*="_sidebarCol"] [data-active="true"] {
+  background: rgba(81, 69, 232, 0.14) !important;
+  color: #5145e8 !important;
+  box-shadow: none !important;
+}
+
+.dha-rail-active svg,
+.dha-rail-active path,
+.dha-rail-active circle,
+.dha-rail-active line {
+  color: #5145e8 !important;
+  stroke: #5145e8 !important;
+}
+
+/* keep the hero card, but never draw rules inside it */
+[class*="pXSMma_headline"],
+[class*="pXSMma_stack"],
+[class*="pXSMma_root"],
+[class*="_hero"] [class*="_headline"],
+[class*="_hero"] [class*="_header"],
+[class*="_hero"] [class*="_stack"],
+[class*="_hero"] [class*="_row"] {
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+/* the card is the single surface of the composer: no nested field frame */
+[class*="_hero"] [class*="uV2eYG_input"],
+[class*="_composerHero"] [class*="uV2eYG_input"] {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+/* the rail foot joins the same surface */
+[class*="_footArea"],
+[class*="_footerActions"],
+[class*="_regionArea"] {
+  background: transparent !important;
+}
+
+/* active item wins over the quiet rail background */
+[class*="_sidebarCol"] [class*="_newSession"].dha-rail-active,
+[class*="_sidebarCol"] [class*="_panelRow"].dha-rail-active,
+[class*="_sidebarCol"] [class*="_searchButton"].dha-rail-active {
+  background: rgba(81, 69, 232, 0.14) !important;
+  background-color: rgba(81, 69, 232, 0.14) !important;
+  color: #5145e8 !important;
+}
+
+[class*="_sidebarCol"] [class*="_newSession"].dha-rail-active svg,
+[class*="_sidebarCol"] [class*="_panelRow"].dha-rail-active svg,
+[class*="_sidebarCol"] [class*="_searchButton"].dha-rail-active svg {
+  color: #5145e8 !important;
+  stroke: #5145e8 !important;
+}
+
+/* the field keeps a visible edge inside the white card */
+[class*="_hero"] [class*="uV2eYG_input"],
+[class*="_composerHero"] [class*="uV2eYG_input"] {
+  background: rgba(247, 248, 255, 0.92) !important;
+  border: 1px solid rgba(20, 32, 60, 0.10) !important;
+  box-shadow: 0 2px 8px rgba(24, 34, 74, 0.04) !important;
+  border-radius: 16px !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  [class*="_hero"] [class*="uV2eYG_input"],
+  [class*="_composerHero"] [class*="uV2eYG_input"] {
+    background: rgba(26, 32, 54, 0.60) !important;
+    border-color: rgba(255, 255, 255, 0.10) !important;
+  }
+}
+/* the page itself carries the tint: no white panels above the hero card */
+[class*="_centerCol"],
+[class*="_frame"],
+[class*="wSkVaW_body"],
+[class*="wSkVaW_scrollBody"],
+[class*="wSkVaW_header"] {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+html body,
+[class*="_frame"] {
+  background-color: #f3f4ff !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  html body,
+  [class*="_frame"] {
+    background-color: #0c1020 !important;
+  }
+}
+/* react roots must not paint the page white over the tint */
+body > div,
+body > div > div,
+#root,
+#root > div {
+  background-color: transparent !important;
+}
+/* the rail header action bar paints its own white plate: the icon must sit on the rail */
+[class*="_headerActions"],
+[class*="_sectionHeaderActions"] {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+/* the main column must not paint white over the page tint */
+[class*="wSkVaW_root"] {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+/* the session rail must not paint its own vertical band over the sidebar */
+[class*="bhn1Oq_rail"],
+[class*="bhn1Oq_root"],
+[class*="_regionArea"],
+[class*="_listArea"] {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+/* one flat colour for rail and page: no seam */
+[class*="sidebarCol"],
+[class*="_sidebarCol"] {
+  background: #f3f4ff !important;
+  background-image: none !important;
+}
+/* kill the hairline dividers on the rail edge and around rail icons */
+[class*="sidebarCol"],
+[class*="_sidebarCol"] {
+  border-right: 0 !important;
+  border-color: transparent !important;
+}
+
+[class*="sidebarCol"] [class*="railMark"],
+[class*="sidebarCol"] [class*="railRow"],
+[class*="sidebarCol"] [class*="newSession"],
+[class*="sidebarCol"] [class*="bhn1Oq_root"],
+[class*="sidebarCol"] [class*="VOzbGW_rail"] {
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+}
+/* new session: exactly one 40x40 squircle (button only; never the mask layers) */
+[class*="_newSession"]:not(#dha-never) {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+[class*="_newSession"]:not(#dha-never) [class*="_newSessionLabelMask"],
+[class*="_newSession"]:not(#dha-never) [class*="_newSessionContent"],
+[class*="_newSession"]:not(#dha-never) [class*="_newSessionShortcut"] {
+  background-color: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+button[class*="_newSession"]:not(#dha-never):hover,
+button[class*="_newSession"]:not(#dha-never).dha-rail-active {
+  background: rgba(81, 69, 232, 0.12) !important;
+  border-radius: 14px !important;
 }
